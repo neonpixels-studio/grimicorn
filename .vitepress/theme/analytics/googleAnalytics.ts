@@ -12,7 +12,6 @@ const EPOCH_UTC = "Thu, 01 Jan 1970 00:00:00 GMT";
 
 type GtagWindow = Window & {
   dataLayer?: unknown[];
-  // eslint-disable-next-line no-unused-vars
   gtag?: (command: string, ...parameters: unknown[]) => void;
 };
 
@@ -39,6 +38,7 @@ function bootstrapGtag(measurementId: string) {
     target.gtag ||
     function gtag() {
       // gtag.js expects the raw `arguments` object, not a rest array.
+      // eslint-disable-next-line prefer-rest-params
       dataLayer.push(arguments);
     };
   target.gtag("js", new Date());

@@ -1,5 +1,5 @@
 import { defineConfig, type HeadConfig } from "vitepress";
-import type { SiteConfig } from "vitepress";
+import type { SiteConfig, UserConfig } from "vitepress";
 import tailwindcss from "@tailwindcss/vite";
 import { OG_WIDTH, OG_HEIGHT, OG_IMAGE_FILENAME } from "../og-banner-spec.mjs";
 import { HERO_AVIF_HREF } from "../hero-image-spec.mjs";
@@ -421,9 +421,13 @@ export default defineConfig({
     // hoists to v8 to satisfy vitest 5's peer range. vitepress bundles its own
     // vite@5 internally and types `vite.plugins` against that copy, so the two
     // Plugin types are structurally different even though they're both valid
-    // Vite plugin objects at runtime. Cast through `any` to bridge the two
-    // physical vite installations rather than fighting npm's dependency graph.
-    plugins: [tailwindcss(), ...buildSentryVitePlugins(process.env)] as any,
+    // Vite plugin objects at runtime. Cast to the vitepress-side plugin type to
+    // bridge the two physical vite installations rather than fighting npm's
+    // dependency graph.
+    plugins: [
+      tailwindcss(),
+      ...buildSentryVitePlugins(process.env),
+    ] as unknown as NonNullable<UserConfig["vite"]>["plugins"],
     build: {
       sourcemap: UPLOAD_SOURCE_MAPS ? UPLOADED_SOURCE_MAP_MODE : false,
     },
