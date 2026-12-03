@@ -35,7 +35,7 @@ Landing page for [grimicorn.dev](https://grimicorn.dev), built with [VitePress](
 
 ## Tooling config
 
-Prettier, TypeScript, ESLint, Vitest, Playwright, and fallow build on the shared `@neon-pixels/*` presets (`prettier-config`, `tsconfig`, `eslint-config`, `vitest-preset`, `playwright-preset`, `fallow-config`). What stays local: the Tailwind Prettier plugin choice, the `allowJs`/`paths`/`include` TypeScript settings, the ESLint ignores, the Vitest aliases and test glob, the Playwright projects, serve command, and IPv4 base URL, and the fallow `health.ignore` and `ignoreDependencies`.
+Prettier, TypeScript, ESLint, Vitest, Playwright, and fallow build on the shared `@neon-pixels/*` presets (`prettier-config`, `tsconfig`, `eslint-config`, `vitest-preset`, `playwright-preset`, `fallow-config`). What stays local: the Tailwind Prettier plugin choice, the `jsx`/`allowJs`/`paths`/`include` TypeScript settings, the ESLint ignores, the Vitest aliases and test glob, the Playwright projects, serve command, IPv4 base URL, `fullyParallel`, `screenshot`, and server timeout, and the fallow `health.ignore` and `ignoreDependencies`.
 
 ## Environment variables
 
