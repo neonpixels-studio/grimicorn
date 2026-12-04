@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { PACKAGES_WORKFLOWS } from "./helpers/workflow-job";
 
 // Every call into the shared neonpixels-studio/packages workflows must run the
 // same reviewed commit and the same @neon-pixels/scripts release this repo has
@@ -8,14 +9,20 @@ import { resolve } from "node:path";
 const ROOT = process.cwd();
 const WORKFLOWS_DIR = resolve(ROOT, ".github/workflows");
 const YAML_FILE_PATTERN = /\.ya?ml$/;
-const PACKAGES_USES_PATTERN =
-  /^\s*uses:\s*neonpixels-studio\/packages\/\.github\/workflows\/(\S+?)@(\S+)(.*)$/gm;
+const PACKAGES_USES_PATTERN = new RegExp(
+  `^\\s*uses:\\s*${escapeRegExp(PACKAGES_WORKFLOWS)}/(\\S+?)@(\\S+)(.*)$`,
+  "gm",
+);
 const FULL_SHA_PATTERN = /^[0-9a-f]{40}$/;
 const TRAILING_COMMENT_PATTERN = /^\s+#\s*\S/;
 const SCRIPTS_VERSION_PATTERN =
   /^\s*scripts-version:\s*["']?([^\s"']+)["']?\s*$/gm;
 const SCRIPTS_PACKAGE = "@neon-pixels/scripts";
 const EXACT_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 function readWorkflows() {
   return readdirSync(WORKFLOWS_DIR)
