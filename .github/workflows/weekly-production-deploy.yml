@@ -19,11 +19,29 @@ permissions:
   contents: read
 
 jobs:
+  # Decides whether main needs a deploy (skips when the live deploy was built
+  # from main's commit; a manual run always deploys), calls the build hook, and
+  # verifies the deploy. It only runs on main and files its own failure issue.
   deploy:
-    # The hook always builds main, so a run dispatched from another branch must not deploy.
-    if: github.ref == 'refs/heads/main'
+    if: ${{ inputs.verify_deploy_id == '' }}
+    uses: neonpixels-studio/packages/.github/workflows/production-deploy.yml@0933f71775638fe8e95f4277a8510afd82213a33 # 2026-12-03 main
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    with:
+      scripts-version: 0.9.0
+    secrets:
+      NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+
+  # The reusable deploy has no verify-only mode, so a dispatch with
+  # verify_deploy_id polls that deploy through the bin directly. Nothing is
+  # triggered. The input is only ever read through env, never in a run script.
+  verify:
+    if: github.ref == 'refs/heads/main' && inputs.verify_deploy_id != ''
     runs-on: ubuntu-latest
-    # Covers the Netlify build (lint, typecheck, tests, build) polled by the verify step.
     timeout-minutes: 30
 
     steps:
@@ -31,45 +49,25 @@ jobs:
         with:
           persist-credentials: false
 
-      # Compares main to the last successful production deploy instead of a time
-      # window, so a late cron start or an earlier failed deploy cannot strand a
-      # commit. Any lookup problem deploys rather than skips.
-      - name: Skip when main is already deployed
-        id: recent
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-        run: bash scripts/skip-check.sh
+      - name: Setup Node project
+        uses: ./.github/actions/setup-node-project
 
-      - name: Trigger Netlify production build hook
-        id: trigger
-        if: steps.recent.outputs.skip != 'true' && inputs.verify_deploy_id == ''
-        env:
-          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: bash scripts/trigger-netlify-deploy.sh
-
-      # A 2xx from the hook only means the build was queued; fail this run (and so
-      # notify the owner) if the build fails, is cancelled, or never finishes.
       - name: Verify the Netlify production deploy
-        if: steps.recent.outputs.skip != 'true'
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-          NETLIFY_TRIGGER_TITLE: ${{ steps.trigger.outputs.trigger_title }}
-          NETLIFY_TRIGGERED_AT: ${{ steps.trigger.outputs.triggered_at }}
           NETLIFY_VERIFY_DEPLOY_ID: ${{ inputs.verify_deploy_id }}
-        run: node scripts/verify-netlify-deploy.mjs
+        run: npx --no-install np-verify-netlify-deploy
 
   # Failed scheduled runs only email whoever last edited the cron, so keep a
   # durable signal: open (or comment on) one tracking issue per workflow.
   notify-failure:
-    needs: [deploy]
-    # A job that hits timeout-minutes reports failure, but a cancelled run (manual
-    # cancel, runner loss) reports cancelled, which failure() does not match.
-    # A skipped deploy (non-main ref) matches neither result, so stays quiet.
-    if: ${{ always() && (needs.deploy.result == 'failure' || needs.deploy.result == 'cancelled') && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    needs: [verify]
+    # The reusable deploy files its own failure issue, so this covers only the
+    # verify-only job. A job that hits timeout-minutes reports failure, but a
+    # cancelled run (manual cancel, runner loss) reports cancelled, which
+    # failure() does not match. A skipped verify matches neither result.
+    if: ${{ always() && (needs.verify.result == 'failure' || needs.verify.result == 'cancelled') && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -22,73 +22,28 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  GITLEAKS_VERSION: 8.30.1
-
 jobs:
   gitleaks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    uses: neonpixels-studio/packages/.github/workflows/gitleaks.yml@0933f71775638fe8e95f4277a8510afd82213a33 # 2026-12-03 main
+    permissions:
+      contents: read
 
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Download and verify gitleaks
-        run: |
-          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
-          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -sSfL "${base}/${archive}" -o "${archive}"
-          curl -sSfL "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt" -o gitleaks.checksums
-          grep " ${archive}\$" gitleaks.checksums | sha256sum -c -
-          tar -xzf "${archive}" gitleaks
-          chmod +x gitleaks
-
-      - name: Scan pull request commit range
-        if: github.event_name == 'pull_request'
-        run: |
-          ./gitleaks git \
-            --config .gitleaks.toml \
-            --no-banner \
-            --redact \
-            --log-opts "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
-
-      - name: Scan full history
-        if: github.event_name != 'pull_request'
-        run: |
-          ./gitleaks git \
-            --config .gitleaks.toml \
-            --no-banner \
-            --redact
-
-  audit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Node project
-        uses: ./.github/actions/setup-node-project
-
-      - name: Audit summary (report only, never fails)
-        run: npm audit || true
-
-      # Gates on production deps only. All vulnerable packages here (vitepress,
-      # vite, esbuild) are devDependencies with dev-server-only advisories and no
-      # upstream fix while vitepress pins vite 5 — they never ship to the static
-      # site. `npm run audit` === `npm audit --omit=dev --audit-level=high`.
-      - name: Audit gate (fail on high or critical in production deps)
-        run: npm run audit
+  # Gates on production deps only, on purpose: every vulnerable package here
+  # (vitepress, vite, esbuild) is a devDependency with dev-server-only advisories
+  # and no upstream fix while vitepress pins vite 5, so none of it ships to the
+  # static site. `npm run audit` runs the same gate locally.
+  dependency-audit:
+    uses: neonpixels-studio/packages/.github/workflows/dependency-audit.yml@0933f71775638fe8e95f4277a8510afd82213a33 # 2026-12-03 main
+    permissions:
+      contents: read
+    with:
+      package-manager: npm
+      scripts-version: 0.9.0
 
   # Failed scheduled runs only email whoever last edited the cron, so keep a
   # durable signal: open (or comment on) one tracking issue per workflow.
   notify-failure:
-    needs: [gitleaks, audit]
+    needs: [gitleaks, dependency-audit]
     if: ${{ failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

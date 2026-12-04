@@ -195,6 +195,13 @@ describe("main", () => {
   });
 });
 
+// Other jobs that may also hold issues: write: the reusable deploy call files its
+// own failure issue, so it needs the scope the reusable workflow requests.
+const OTHER_JOB_ISSUES_WRITE_COUNT: Record<string, number> = {
+  "weekly-production-deploy.yml": 1,
+  "security.yml": 0,
+};
+
 describe.each(["weekly-production-deploy.yml", "security.yml"])(
   "%s failure notification job",
   (fileName) => {
@@ -218,7 +225,9 @@ describe.each(["weekly-production-deploy.yml", "security.yml"])(
 
     it("grants issues: write on this job only", () => {
       expect(job).toMatch(/^ {6}issues: write$/m);
-      expect(otherJobs).not.toMatch(/issues: write/);
+      expect(otherJobs.match(/issues: write/g) ?? []).toHaveLength(
+        OTHER_JOB_ISSUES_WRITE_COUNT[fileName],
+      );
     });
 
     it("runs the reporting script with the workflow token", () => {

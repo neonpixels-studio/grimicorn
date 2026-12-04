@@ -22,11 +22,9 @@ const IMPORTED_MARKER = "RAN_AS_IMPORTED";
 const EXPECTED_GUARDED_SCRIPTS = [
   "check-asset-version-bump.mjs",
   "check-security-txt-expiry.mjs",
-  "check-undeployed-commits.mjs",
   "regenerate-asset-version-lock.mjs",
   "report-workflow-failure.mjs",
   "sync-security-txt-issue.mjs",
-  "verify-netlify-deploy.mjs",
 ];
 
 const scriptFileNames = readdirSync(SCRIPTS_DIRECTORY).filter(

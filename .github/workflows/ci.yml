@@ -50,6 +50,9 @@ jobs:
       - name: Setup Node project
         uses: ./.github/actions/setup-node-project
 
+      - name: Check action pinning
+        run: npx --no-install np-check-action-pinning
+
       - name: Lint
         env:
           EVENT_NAME: ${{ github.event_name }}

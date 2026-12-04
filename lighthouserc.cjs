@@ -36,10 +36,11 @@ const HOME_ASSERTIONS = {
   // Error, not warn (#210): this gate assumes GA stays unloaded in the
   // build it audits. GA only loads when `ANALYTICS_ENABLED`
   // (CONTEXT === "production", see .vitepress/config.ts) is true.
-  // lighthouse.yml's first step fails the job if CONTEXT is production
-  // (enforced by lighthouse-context-guard.test.ts). If that guard trips,
-  // fix it in lighthouse.yml, not by loosening this assertion back to
-  // warn.
+  // lighthouse.yml calls the shared reusable workflow, which passes no
+  // environment variables into the build, so CONTEXT cannot reach it. If GA
+  // ever loads in that build, fix the build, not this assertion by loosening
+  // it back to warn. When bumping the packages workflow SHA, check that the
+  // shared build step still sets no CONTEXT.
   "categories:best-practices": CATEGORY_GATE,
   // Not the textbook 2500ms: under lhci's default mobile formFactor +
   // simulated throttling, this page's LCP breakdown is ~450ms TTFB (a fixed
