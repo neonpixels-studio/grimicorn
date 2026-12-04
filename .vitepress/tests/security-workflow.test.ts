@@ -50,8 +50,13 @@ describe("security workflow triggers", () => {
     expect(job).toMatch(/permissions:\r?\n {6}contents: read/);
   });
 
-  it("keeps the audit production-only, on purpose", () => {
-    expect(workflow).not.toContain("include-dev");
+  it("passes the audit only the inputs that keep it production-only", () => {
+    const job = readWorkflowJob(workflow, "dependency-audit");
+    const inputs = job
+      .split(/^ {4}with:\r?\n/m)[1]
+      ?.split("\n")
+      .flatMap((line) => line.match(/^ {6}([\w-]+):/)?.[1] ?? []);
+    expect(inputs).toEqual(["package-manager", "scripts-version"]);
   });
 
   it("files the failure issue when either shared job fails", () => {
