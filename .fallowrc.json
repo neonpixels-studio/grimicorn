@@ -1,7 +1,13 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "extends": "npm:@neon-pixels/fallow-config",
   "health": {
     "ignore": ["**/*.test.*"]
   },
-  "ignoreDependencies": ["vite"]
+  "ignoreDependencies": [
+    "@neon-pixels/fallow-config",
+    "@neon-pixels/prettier-config",
+    "@neon-pixels/tsconfig",
+    "vite"
+  ]
 }

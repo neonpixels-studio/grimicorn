@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { createPlaywrightConfig } from "@neon-pixels/playwright-preset";
 
 // A single real-browser smoke test for the interactive behaviors (Konami rave,
 // pause-control focus handling, cursor parallax) that the happy-dom unit suite
@@ -17,20 +18,29 @@ const PORT = 4319;
 // matching the host here avoids a wasted ::1 connection attempt per request.
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+// The serve command is the repo's own static server, not a dev server. The build
+// itself runs in the `e2e` npm script (not here) so a reused local server can never
+// serve a stale dist, which would defeat the CSP-regression check.
+const base = createPlaywrightConfig({
+  command: `node .vitepress/e2e/serve-dist.mjs ${PORT}`,
+  port: PORT,
+});
+
 export default defineConfig({
+  ...base,
   testDir: "./.vitepress/e2e",
+  // Specs are independent; run them in parallel within each project.
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  reporter: "list",
   use: {
+    ...base.use,
+    // The preset defaults to localhost; the static server answers only on IPv4 loopback.
     baseURL: BASE_URL,
     // Playwright defaults reducedMotion to "no-preference", so the parallax and
     // auto-advancing stream run; the reduced-motion assertions opt into "reduce"
     // explicitly per test via page.emulateMedia.
-    trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
+  // Cover desktop and touch engines; the preset ships Chromium only.
   projects: [
     {
       name: "chromium",
@@ -59,13 +69,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // Serve the production build with its per-build CSP headers so the smoke test
-    // runs against exactly what Netlify ships. The build itself runs in the
-    // `e2e` npm script (not here) so a reused local server can never serve a
-    // stale dist — which would defeat the CSP-regression check.
-    command: `node .vitepress/e2e/serve-dist.mjs ${PORT}`,
+    ...base.webServer,
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    // The static server can take a while to come up on a cold CI runner.
     timeout: 120_000,
   },
 });
