@@ -8,11 +8,13 @@ const SECURITY_WORKFLOW_PATH = resolve(
 );
 const CRON_PATTERN = /^ {2}schedule:\r?\n {4}- cron: "([^"]+)"/m;
 const SECURITY_CRON = "0 12 * * 1";
-const FULL_HISTORY_STEP_PATTERN =
-  /- name: Scan full history\r?\n(?:\s+\w+:[^\n]*\r?\n)*?\s+if: ([^\r\n]+)/;
-
-const PR_RANGE_STEP_PATTERN =
-  /- name: Scan pull request commit range\r?\n(?:\s+\w+:[^\n]*\r?\n)*?\s+if: ([^\r\n]+)/;
+const GITLEAKS_JOB_PATTERN =
+  /^ {2}gitleaks:\r?\n([\s\S]*?)(?=^ {2}\S|(?![\s\S]))/m;
+const AUDIT_JOB_PATTERN =
+  /^ {2}dependency-audit:\r?\n([\s\S]*?)(?=^ {2}\S|(?![\s\S]))/m;
+const NOTIFY_NEEDS_PATTERN =
+  /^ {2}notify-failure:\r?\n {4}needs: (\[[^\]]+\])/m;
+const PACKAGES_WORKFLOWS = "neonpixels-studio/packages/.github/workflows";
 
 describe("security workflow triggers", () => {
   const workflow = readFileSync(SECURITY_WORKFLOW_PATH, "utf8");
@@ -30,13 +32,35 @@ describe("security workflow triggers", () => {
     expect(workflow).toMatch(/^ {2}workflow_dispatch:/m);
   });
 
-  it("scans full history on scheduled and manual runs, not only on push", () => {
-    const condition = workflow.match(FULL_HISTORY_STEP_PATTERN)?.[1];
-    expect(condition).toBe("github.event_name != 'pull_request'");
+  it("calls the shared gitleaks workflow with read-only contents and no inputs", () => {
+    const job = workflow.match(GITLEAKS_JOB_PATTERN)?.[1];
+    expect(job).toBeDefined();
+    expect(job).toContain(`uses: ${PACKAGES_WORKFLOWS}/gitleaks.yml@`);
+    expect(job).toMatch(/permissions:\r?\n {6}contents: read/);
+    expect(job).not.toMatch(/^ {4}with:/m);
   });
 
-  it("keeps the pull request range scan limited to pull_request events", () => {
-    const condition = workflow.match(PR_RANGE_STEP_PATTERN)?.[1];
-    expect(condition).toBe("github.event_name == 'pull_request'");
+  it("no longer downloads or runs gitleaks itself", () => {
+    expect(workflow).not.toContain("GITLEAKS_VERSION");
+    expect(workflow).not.toMatch(/curl|sha256sum|\.\/gitleaks/);
+  });
+
+  it("audits production dependencies through the shared workflow", () => {
+    const job = workflow.match(AUDIT_JOB_PATTERN)?.[1];
+    expect(job).toBeDefined();
+    expect(job).toContain(`uses: ${PACKAGES_WORKFLOWS}/dependency-audit.yml@`);
+    expect(job).toMatch(/^ {6}package-manager: npm$/m);
+    expect(job).toMatch(/^ {6}scripts-version: \S+$/m);
+    expect(job).toMatch(/permissions:\r?\n {6}contents: read/);
+  });
+
+  it("keeps the audit production-only, on purpose", () => {
+    expect(workflow).not.toContain("include-dev");
+  });
+
+  it("files the failure issue when either shared job fails", () => {
+    expect(workflow.match(NOTIFY_NEEDS_PATTERN)?.[1]).toBe(
+      "[gitleaks, dependency-audit]",
+    );
   });
 });

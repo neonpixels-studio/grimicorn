@@ -1,4 +1,5 @@
 set -e
+npx --no-install np-check-action-pinning
 npm run lint
 npm run typecheck
 npm run test:ci

@@ -52,6 +52,15 @@ describe("netlify.toml production gate", () => {
   });
 });
 
+const JOB_PATTERN = (name: string) =>
+  new RegExp(`^ {2}${name}:\\r?\\n([\\s\\S]*?)(?=^ {2}\\S|(?![\\s\\S]))`, "m");
+const PACKAGES_WORKFLOWS = "neonpixels-studio/packages/.github/workflows";
+const NETLIFY_SECRETS = [
+  "NETLIFY_BUILD_HOOK_URL",
+  "NETLIFY_AUTH_TOKEN",
+  "NETLIFY_SITE_ID",
+];
+
 describe("weekly-production-deploy workflow", () => {
   const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
 
@@ -60,10 +69,11 @@ describe("weekly-production-deploy workflow", () => {
     expect(workflow).toMatch(/^ {2}workflow_dispatch:/m);
   });
 
-  it("reads the hook URL from the secret via env, not inline interpolation", () => {
-    expect(workflow).toContain(
-      "NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}",
-    );
+  it("never inherits secrets", () => {
+    expect(workflow).not.toContain("secrets: inherit");
+  });
+
+  it("only ever reads a secret through a named secret or env line", () => {
     const secretLines = workflow
       .split("\n")
       .filter((line) => line.includes("${{ secrets."));
@@ -72,61 +82,39 @@ describe("weekly-production-deploy workflow", () => {
       expect(line).toMatch(/^\s+[A-Z_]+: \$\{\{ secrets\.[A-Z_]+ \}\}\s*$/);
     });
   });
+});
 
-  it("runs the trigger script", () => {
-    expect(workflow).toContain("run: bash scripts/trigger-netlify-deploy.sh");
+describe("weekly-production-deploy deploy job", () => {
+  const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
+  const job = workflow.match(JOB_PATTERN("deploy"))?.[1] ?? "";
+
+  it("calls the shared production deploy workflow", () => {
+    expect(job).toContain(`uses: ${PACKAGES_WORKFLOWS}/production-deploy.yml@`);
+    expect(job).toMatch(/^ {6}scripts-version: \S+$/m);
+  });
+
+  it("is skipped when only verifying an existing deploy", () => {
+    expect(job).toContain("if: ${{ inputs.verify_deploy_id == '' }}");
+  });
+
+  it("grants exactly the permissions the shared workflow needs", () => {
+    const permissions = job.match(/permissions:\r?\n((?: {6}\S.*\r?\n)+)/)?.[1];
+    expect(
+      permissions
+        ?.split("\n")
+        .filter(Boolean)
+        .map((l) => l.trim()),
+    ).toEqual(["contents: read", "actions: read", "issues: write"]);
+  });
+
+  it.each(NETLIFY_SECRETS)("passes %s by name", (secret) => {
+    expect(job).toContain(`${secret}: \${{ secrets.${secret} }}`);
   });
 });
 
-describe("weekly-production-deploy verification step", () => {
+describe("weekly-production-deploy verify-only job", () => {
   const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
-
-  it("passes the token, site and trigger details to the verify script via env", () => {
-    const verifyStep = workflow
-      .split("- name: Verify the Netlify")[1]
-      .split("\n      - name:")[0];
-    expect(verifyStep).toContain(
-      "NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}",
-    );
-    expect(verifyStep).toContain(
-      "NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}",
-    );
-    expect(verifyStep).toContain(
-      "NETLIFY_TRIGGER_TITLE: ${{ steps.trigger.outputs.trigger_title }}",
-    );
-    expect(verifyStep).toContain(
-      "NETLIFY_TRIGGERED_AT: ${{ steps.trigger.outputs.triggered_at }}",
-    );
-    expect(verifyStep).toContain("run: node scripts/verify-netlify-deploy.mjs");
-  });
-
-  it("doesn't expect a build id in the hook's empty response", () => {
-    expect(workflow).not.toContain("jq -er '.id'");
-  });
-
-  it("only verifies when the hook was actually triggered", () => {
-    const verifyStep = workflow
-      .split("- name: Verify the Netlify")[1]
-      .split("\n      - name:")[0];
-    expect(verifyStep).toContain("if: steps.recent.outputs.skip != 'true'");
-  });
-
-  it("allows enough time for the Netlify build to be polled", () => {
-    const minutes = Number(
-      workflow.match(/^ {4}timeout-minutes:\s*(\d+)/m)?.[1],
-    );
-    expect(minutes).toBeGreaterThanOrEqual(25);
-  });
-});
-
-describe("weekly-production-deploy verify-only dispatch", () => {
-  const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
-  const triggerStep = workflow
-    .split("- name: Trigger Netlify")[1]
-    .split("\n      - name:")[0];
-  const verifyStep = workflow
-    .split("- name: Verify the Netlify")[1]
-    .split("\n      - name:")[0];
+  const job = workflow.match(JOB_PATTERN("verify"))?.[1] ?? "";
 
   it("declares an optional verify_deploy_id dispatch input", () => {
     const dispatch = workflow
@@ -136,18 +124,35 @@ describe("weekly-production-deploy verify-only dispatch", () => {
     expect(dispatch).toMatch(/required: false/);
   });
 
-  it("skips the trigger step when verify_deploy_id is set", () => {
-    expect(triggerStep).toContain("inputs.verify_deploy_id == ''");
+  it("only runs on main when verify_deploy_id is set", () => {
+    expect(job).toContain(
+      "if: github.ref == 'refs/heads/main' && inputs.verify_deploy_id != ''",
+    );
   });
 
-  it("still verifies when verify_deploy_id is set", () => {
-    const condition = verifyStep.match(/^\s+if: (.*)$/m)?.[1];
-    expect(condition).toBeDefined();
-    expect(condition).not.toContain("steps.trigger");
-    expect(condition).not.toContain("inputs.verify_deploy_id");
-    expect(verifyStep).toContain(
+  it("allows enough time for the Netlify build to be polled", () => {
+    const minutes = Number(job.match(/^ {4}timeout-minutes:\s*(\d+)/m)?.[1]);
+    expect(minutes).toBeGreaterThanOrEqual(25);
+  });
+
+  it("checks out and sets up Node so the bin is installed", () => {
+    expect(job).toContain("actions/checkout@");
+    expect(job).toContain("uses: ./.github/actions/setup-node-project");
+  });
+
+  it("runs the shared verify bin with the input on an env line", () => {
+    expect(job).toContain("run: npx --no-install np-verify-netlify-deploy");
+    expect(job).toContain(
       "NETLIFY_VERIFY_DEPLOY_ID: ${{ inputs.verify_deploy_id }}",
     );
+    expect(job).toContain(
+      "NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}",
+    );
+    expect(job).toContain("NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}");
+  });
+
+  it("triggers nothing: no build hook secret reaches this job", () => {
+    expect(job).not.toContain("NETLIFY_BUILD_HOOK_URL");
   });
 
   it("only references the input on env lines, never in a run script", () => {
@@ -163,66 +168,53 @@ describe("weekly-production-deploy verify-only dispatch", () => {
   });
 });
 
-describe("weekly-production-deploy skip check", () => {
+describe("weekly-production-deploy notify-failure condition", () => {
   const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
+  const NOTIFY_IF_PATTERN =
+    /^ {2}notify-failure:[\s\S]*?^ {4}if: \$\{\{ (.+) \}\}\s*$/m;
 
-  it("compares main to the last deployed commit, not a time window", () => {
-    expect(workflow).not.toContain("--since");
-    expect(workflow).toContain(
-      "NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}",
+  function shouldNotify(
+    verifyResult: string,
+    eventName = "workflow_dispatch",
+    ref = "refs/heads/main",
+  ) {
+    const expression = workflow.match(NOTIFY_IF_PATTERN)?.[1];
+    expect(expression).toBeDefined();
+    const evaluate = new Function(
+      "always",
+      "needs",
+      "github",
+      `return ${expression};`,
     );
+    return evaluate(
+      () => true,
+      { verify: { result: verifyResult } },
+      { event_name: eventName, ref },
+    );
+  }
+
+  it("needs only the verify job, since the shared deploy files its own issue", () => {
+    expect(workflow).toMatch(/^ {2}notify-failure:\r?\n {4}needs: \[verify\]/m);
   });
 
-  it("runs the skip script", () => {
-    expect(workflow).toContain("run: bash scripts/skip-check.sh");
+  it("overrides the implicit success() gate so it can run after a bad verify", () => {
+    expect(workflow.match(NOTIFY_IF_PATTERN)?.[1]).toMatch(/\balways\(\)/);
   });
 
-  describe("notify-failure condition", () => {
-    const NOTIFY_IF_PATTERN =
-      /^ {2}notify-failure:[\s\S]*?^ {4}if: \$\{\{ (.+) \}\}\s*$/m;
+  it("notifies when the verify job fails, times out, or is cancelled", () => {
+    expect(shouldNotify("failure")).toBe(true);
+    expect(shouldNotify("cancelled")).toBe(true);
+  });
 
-    function shouldNotify(
-      deployResult: string,
-      eventName = "schedule",
-      ref = "refs/heads/main",
-    ) {
-      const expression = workflow.match(NOTIFY_IF_PATTERN)?.[1];
-      expect(expression).toBeDefined();
-      const evaluate = new Function(
-        "always",
-        "needs",
-        "github",
-        `return ${expression};`,
-      );
-      return evaluate(
-        () => true,
-        { deploy: { result: deployResult } },
-        { event_name: eventName, ref },
-      );
-    }
+  it("stays quiet on success and skipped verifies", () => {
+    expect(shouldNotify("success")).toBe(false);
+    expect(shouldNotify("skipped")).toBe(false);
+  });
 
-    it("overrides the implicit success() gate so it can run after a bad deploy", () => {
-      expect(workflow.match(NOTIFY_IF_PATTERN)?.[1]).toMatch(/\balways\(\)/);
-    });
-
-    it("notifies when the deploy job fails or times out", () => {
-      expect(shouldNotify("failure")).toBe(true);
-    });
-
-    it("notifies when the deploy job is cancelled", () => {
-      expect(shouldNotify("cancelled")).toBe(true);
-    });
-
-    it("stays quiet on success and skipped deploys", () => {
-      expect(shouldNotify("success")).toBe(false);
-      expect(shouldNotify("skipped")).toBe(false);
-    });
-
-    it("stays quiet off main and on pull requests", () => {
-      expect(shouldNotify("failure", "schedule", "refs/heads/other")).toBe(
-        false,
-      );
-      expect(shouldNotify("cancelled", "pull_request")).toBe(false);
-    });
+  it("stays quiet off main and on pull requests", () => {
+    expect(
+      shouldNotify("failure", "workflow_dispatch", "refs/heads/other"),
+    ).toBe(false);
+    expect(shouldNotify("cancelled", "pull_request")).toBe(false);
   });
 });

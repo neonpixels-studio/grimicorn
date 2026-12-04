@@ -2,7 +2,8 @@ name: Lighthouse
 
 # Standalone perf/a11y/SEO budget gate, separate from ci.yml (which owns
 # lint/typecheck/test/build) so this can iterate on thresholds independently.
-# Runs Lighthouse CI against the production build served by
+# Calls the shared lighthouse.yml, which builds the site and runs Lighthouse CI
+# with ./lighthouserc.cjs against the production build served by
 # .vitepress/e2e/serve-dist.mjs. Coverage limits (what this gate can and can't
 # catch) and budget rationale: the "CI" section of README.md and
 # lighthouserc.cjs.
@@ -22,38 +23,12 @@ permissions:
 
 jobs:
   lighthouse:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      # Enforces the assumption behind lighthouserc.cjs's error-level
-      # categories:best-practices assertion: GA must stay unloaded in this
-      # build. GA loads only when CONTEXT is "production" (ANALYTICS_ENABLED in
-      # .vitepress/config.ts), so fail loudly here instead of letting that
-      # category go red without an obvious cause. Runs before any other step.
-      - name: Guard against CONTEXT=production
-        run: |
-          if [ "$CONTEXT" = "production" ]; then
-            echo "::error title=CONTEXT=production::CONTEXT must not be 'production' in lighthouse.yml. It enables Google Analytics (ANALYTICS_ENABLED in .vitepress/config.ts), which breaks the error-level categories:best-practices assertion in lighthouserc.cjs. Unset CONTEXT here instead of loosening that assertion."
-            exit 1
-          fi
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Node project
-        uses: ./.github/actions/setup-node-project
-
-      - name: Build
-        run: npm run build
-
-      # Third-party action, pinned to a commit SHA (not just a version tag) per
-      # least-privilege/supply-chain practice for non-GitHub-owned actions. Every
-      # action across this repo's workflows is SHA-pinned with a trailing version
-      # comment; the workflow-action-pinning test enforces it. Tag: 12.6.2.
-      - name: Lighthouse CI
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # 12.6.2
-        with:
-          configPath: ./lighthouserc.cjs
-          uploadArtifacts: true
+    uses: neonpixels-studio/packages/.github/workflows/lighthouse.yml@0933f71775638fe8e95f4277a8510afd82213a33 # 2026-12-03 main
+    permissions:
+      contents: read
+      issues: write
+    with:
+      package-manager: npm
+      build-script: build
+      config-path: ./lighthouserc.cjs
+      scripts-version: 0.9.0

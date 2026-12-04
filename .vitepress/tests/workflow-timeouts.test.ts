@@ -53,6 +53,22 @@ function readJobTimeouts(lines: string[]): JobTimeouts {
   return timeouts;
 }
 
+// Every job name under the top-level `jobs:` key, including jobs that call a
+// reusable workflow (which readJobTimeouts leaves out).
+function readJobNames(lines: string[]) {
+  const jobsIndex = lines.findIndex((line) => JOBS_KEY_PATTERN.test(line));
+  if (jobsIndex === -1) {
+    return [];
+  }
+  const bodyLines = lines.slice(jobsIndex + 1);
+  const endOffset = bodyLines.findIndex(
+    (line) =>
+      TOP_LEVEL_KEY_PATTERN.test(line) && !COMMENT_LINE_PATTERN.test(line),
+  );
+  const jobLines = endOffset === -1 ? bodyLines : bodyLines.slice(0, endOffset);
+  return jobLines.flatMap((line) => line.match(JOB_NAME_PATTERN)?.[1] ?? []);
+}
+
 const workflowFiles = readdirSync(WORKFLOWS_DIR).filter((fileName) =>
   WORKFLOW_FILE_PATTERN.test(fileName),
 );
@@ -65,12 +81,13 @@ describe("workflow job timeouts", () => {
   });
 
   describe.each(workflowFiles)("%s", (fileName) => {
-    const timeouts = readJobTimeouts(
-      readFileSync(join(WORKFLOWS_DIR, fileName), "utf8").split(/\r?\n/),
+    const lines = readFileSync(join(WORKFLOWS_DIR, fileName), "utf8").split(
+      /\r?\n/,
     );
+    const timeouts = readJobTimeouts(lines);
 
     it("defines at least one job", () => {
-      expect(Object.keys(timeouts).length).toBeGreaterThan(0);
+      expect(readJobNames(lines).length).toBeGreaterThan(0);
     });
 
     it.each(Object.keys(timeouts))(
@@ -91,6 +108,26 @@ describe("workflow job timeouts", () => {
     expect(Object.keys(timeouts)).toEqual(
       expect.arrayContaining(["schedule-health", "ci", "e2e"]),
     );
+  });
+});
+
+describe("readJobNames", () => {
+  it("lists reusable callers that readJobTimeouts omits", () => {
+    const lines = [
+      "jobs:",
+      "  caller:",
+      "    uses: org/repo/.github/workflows/w.yml@abc",
+      "  normal:",
+      "    runs-on: ubuntu-latest",
+      "other:",
+      "  ignored:",
+    ];
+    expect(readJobNames(lines)).toEqual(["caller", "normal"]);
+    expect(readJobTimeouts(lines)).toEqual({ normal: undefined });
+  });
+
+  it("returns nothing when there is no jobs key", () => {
+    expect(readJobNames(["name: Example"])).toEqual([]);
   });
 });
 

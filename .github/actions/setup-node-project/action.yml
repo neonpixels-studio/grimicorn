@@ -2,7 +2,7 @@ name: Setup Node project
 description: >
   Install the Node.js version pinned in .nvmrc and install dependencies with
   npm ci. Shared by every workflow job that needs a ready-to-use Node project
-  (ci.yml, lighthouse.yml, security.yml). Does not check out the repository: a locally
+  (ci.yml, weekly-production-deploy.yml). Does not check out the repository: a locally
   referenced composite action (`uses: ./...`) can only be resolved once the
   repo is already on disk, so `actions/checkout` must run as its own step in
   the calling job, before this action, not inside it.

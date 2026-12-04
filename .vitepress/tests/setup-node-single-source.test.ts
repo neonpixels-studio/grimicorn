@@ -66,8 +66,11 @@ describe("Node setup single source", () => {
     },
   );
 
-  it("security.yml uses the shared composite action", () => {
-    const source = readFileSync(resolve(WORKFLOWS_DIR, "security.yml"), "utf8");
-    expect(source).toContain("uses: ./.github/actions/setup-node-project");
-  });
+  it.each(["ci.yml", "weekly-production-deploy.yml"])(
+    "%s uses the shared composite action",
+    (fileName) => {
+      const source = readFileSync(resolve(WORKFLOWS_DIR, fileName), "utf8");
+      expect(source).toContain("uses: ./.github/actions/setup-node-project");
+    },
+  );
 });
