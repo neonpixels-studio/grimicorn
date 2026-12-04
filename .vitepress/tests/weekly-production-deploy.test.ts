@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { PACKAGES_WORKFLOWS, readWorkflowJob } from "./helpers/workflow-job";
 
 const NETLIFY_CONFIG_PATH = resolve(process.cwd(), "netlify.toml");
 const DEPLOY_WORKFLOW_PATH = resolve(
@@ -52,9 +53,6 @@ describe("netlify.toml production gate", () => {
   });
 });
 
-const JOB_PATTERN = (name: string) =>
-  new RegExp(`^ {2}${name}:\\r?\\n([\\s\\S]*?)(?=^ {2}\\S|(?![\\s\\S]))`, "m");
-const PACKAGES_WORKFLOWS = "neonpixels-studio/packages/.github/workflows";
 const NETLIFY_SECRETS = [
   "NETLIFY_BUILD_HOOK_URL",
   "NETLIFY_AUTH_TOKEN",
@@ -86,7 +84,7 @@ describe("weekly-production-deploy workflow", () => {
 
 describe("weekly-production-deploy deploy job", () => {
   const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
-  const job = workflow.match(JOB_PATTERN("deploy"))?.[1] ?? "";
+  const job = readWorkflowJob(workflow, "deploy");
 
   it("calls the shared production deploy workflow", () => {
     expect(job).toContain(`uses: ${PACKAGES_WORKFLOWS}/production-deploy.yml@`);
@@ -103,7 +101,7 @@ describe("weekly-production-deploy deploy job", () => {
       permissions
         ?.split("\n")
         .filter(Boolean)
-        .map((l) => l.trim()),
+        .map((line) => line.trim()),
     ).toEqual(["contents: read", "actions: read", "issues: write"]);
   });
 
@@ -114,7 +112,7 @@ describe("weekly-production-deploy deploy job", () => {
 
 describe("weekly-production-deploy verify-only job", () => {
   const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
-  const job = workflow.match(JOB_PATTERN("verify"))?.[1] ?? "";
+  const job = readWorkflowJob(workflow, "verify");
 
   it("declares an optional verify_deploy_id dispatch input", () => {
     const dispatch = workflow
