@@ -183,26 +183,15 @@ const toastAnnouncement = ref("");
 
 // The calm values live in style.css (.gx-page and the var() fallbacks), so the
 // server-rendered root carries no style attribute, which a hashed style policy
-// cannot cover. These runtime values are written through the CSSOM after mount.
-const pageStyle = computed(() => ({
-  filter: pageFilter.value,
-  "--gx-rainbow-dur": rainbowDur.value,
-  "--gx-glow-dur": glowDur.value,
-}));
-
+// cannot cover. The rave values are written through the CSSOM after mount.
 function applyPageStyle() {
   const pageElement = pageRef.value;
   if (!pageElement) {
     return;
   }
-  const {
-    filter,
-    "--gx-rainbow-dur": rainbow,
-    "--gx-glow-dur": glow,
-  } = pageStyle.value;
-  pageElement.style.filter = filter;
-  pageElement.style.setProperty("--gx-rainbow-dur", rainbow);
-  pageElement.style.setProperty("--gx-glow-dur", glow);
+  pageElement.style.filter = pageFilter.value;
+  pageElement.style.setProperty("--gx-rainbow-dur", rainbowDur.value);
+  pageElement.style.setProperty("--gx-glow-dur", glowDur.value);
 }
 
 function stamp(text: string): LogEntry {
@@ -476,7 +465,9 @@ function toggleRave() {
 }
 
 watch(streamCanAutoAdvance, redirectFocusFromHiddenPauseControl);
-watch(pageStyle, applyPageStyle, { flush: "post" });
+watch([pageFilter, rainbowDur, glowDur], applyPageStyle, {
+  flush: "post",
+});
 
 onMounted(() => {
   applyPageStyle();
