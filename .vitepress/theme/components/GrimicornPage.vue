@@ -141,6 +141,7 @@ const contentPaused = ref(false);
 // state it can't deliver.
 const streamCanAutoAdvance = ref(false);
 
+const pageRef = ref<HTMLElement | null>(null);
 const imageHeroRef = ref<HTMLImageElement | null>(null);
 const imagePortraitRef = ref<HTMLImageElement | null>(null);
 // The pause control (v-if on streamCanAutoAdvance) and the window-chrome title
@@ -180,12 +181,29 @@ const currentTagline = computed(() => TAGLINES[tagIndex.value]);
 // announcement.
 const toastAnnouncement = ref("");
 
+// The calm values live in style.css (.gx-page and the var() fallbacks), so the
+// server-rendered root carries no style attribute, which a hashed style policy
+// cannot cover. These runtime values are written through the CSSOM after mount.
 const pageStyle = computed(() => ({
   filter: pageFilter.value,
   "--gx-rainbow-dur": rainbowDur.value,
   "--gx-glow-dur": glowDur.value,
-  transition: "filter 0.4s ease",
 }));
+
+function applyPageStyle() {
+  const pageElement = pageRef.value;
+  if (!pageElement) {
+    return;
+  }
+  const {
+    filter,
+    "--gx-rainbow-dur": rainbow,
+    "--gx-glow-dur": glow,
+  } = pageStyle.value;
+  pageElement.style.filter = filter;
+  pageElement.style.setProperty("--gx-rainbow-dur", rainbow);
+  pageElement.style.setProperty("--gx-glow-dur", glow);
+}
 
 function stamp(text: string): LogEntry {
   const d = new Date();
@@ -458,8 +476,11 @@ function toggleRave() {
 }
 
 watch(streamCanAutoAdvance, redirectFocusFromHiddenPauseControl);
+watch(pageStyle, applyPageStyle, { flush: "post" });
 
 onMounted(() => {
+  applyPageStyle();
+
   // Seed the static content that shows regardless of motion preference; the
   // auto-advancing timers are started only by handleReducedMotionChange below,
   // so a reduced-motion visitor keeps this first tagline and these entries.
@@ -508,20 +529,12 @@ onUnmounted(() => {
 
 <template>
   <div
-    :style="pageStyle"
-    class="bg-bg text-fg relative min-h-screen overflow-hidden font-mono"
+    ref="pageRef"
+    class="gx-page bg-bg text-fg relative min-h-screen overflow-hidden font-mono"
   >
     <!-- ambient glow -->
     <div
-      class="pointer-events-none absolute top-[-200px] right-[-160px] h-[680px] w-[680px] blur-[24px]"
-      style="
-        background: radial-gradient(
-          circle,
-          rgba(168, 85, 247, 0.2),
-          rgba(34, 211, 238, 0.09) 45%,
-          transparent 70%
-        );
-      "
+      class="ambient-glow pointer-events-none absolute top-[-200px] right-[-160px] h-[680px] w-[680px] blur-[24px]"
     />
 
     <div class="relative mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-10">
@@ -586,8 +599,7 @@ onUnmounted(() => {
             >
               <span class="block">GRIMICORN</span>{{ " "
               }}<span
-                class="animate-rainbow-pan block bg-clip-text text-transparent"
-                style="background-image: var(--gx-rainbow)"
+                class="animate-rainbow-pan bg-rainbow block bg-clip-text text-transparent"
                 >AGENT</span
               >
             </h1>
@@ -613,8 +625,7 @@ onUnmounted(() => {
                 :href="GITHUB_PROFILE_URL"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-bg animate-rainbow-pan rounded-lg px-[22px] py-[13px] text-[13px] font-bold no-underline"
-                style="background-image: var(--gx-rainbow-cta)"
+                class="text-bg animate-rainbow-pan bg-rainbow-cta rounded-lg px-[22px] py-[13px] text-[13px] font-bold no-underline"
               >
                 view on github &rarr;
               </a>
@@ -630,30 +641,9 @@ onUnmounted(() => {
           <!-- right: hero image -->
           <div class="relative">
             <div
-              class="animate-glow-pulse absolute inset-[-18px] rounded-[20px] blur-[38px]"
-              style="
-                background: linear-gradient(
-                  135deg,
-                  #ff2d9b,
-                  #facc15,
-                  #22d3ee,
-                  #a855f7
-                );
-                opacity: 0.32;
-              "
+              class="animate-glow-pulse bg-spectrum glow-hero absolute inset-[-18px] rounded-[20px] blur-[38px]"
             />
-            <div
-              class="relative rounded-[10px] p-[1.5px]"
-              style="
-                background: linear-gradient(
-                  135deg,
-                  #ff2d9b,
-                  #facc15,
-                  #22d3ee,
-                  #a855f7
-                );
-              "
-            >
+            <div class="bg-spectrum relative rounded-[10px] p-[1.5px]">
               <div class="bg-bg overflow-hidden rounded-[9px]">
                 <picture>
                   <source :srcset="HERO_AVIF_SRCSET" type="image/avif" />
@@ -682,10 +672,7 @@ onUnmounted(() => {
         </section>
 
         <!-- rainbow divider -->
-        <div
-          class="animate-rainbow-pan h-[2px]"
-          style="background-image: var(--gx-rainbow)"
-        />
+        <div class="animate-rainbow-pan bg-rainbow h-[2px]" />
 
         <!-- terminal section -->
         <section id="status" class="py-14">
@@ -694,11 +681,7 @@ onUnmounted(() => {
           </h2>
 
           <div
-            class="overflow-hidden rounded-xl border border-white/[0.08] text-[#d4d4d8]"
-            style="
-              background: var(--color-surface);
-              box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
-            "
+            class="surface-bg panel-shadow overflow-hidden rounded-xl border border-white/[0.08] text-[#d4d4d8]"
           >
             <!-- window chrome -->
             <div
@@ -843,16 +826,7 @@ onUnmounted(() => {
               >
                 <div class="relative">
                   <div
-                    class="animate-glow-pulse absolute inset-[-12px] rounded-[16px] blur-[30px]"
-                    style="
-                      background: linear-gradient(
-                        135deg,
-                        #22d3ee,
-                        #a855f7,
-                        #ff2d9b
-                      );
-                      opacity: 0.34;
-                    "
+                    class="animate-glow-pulse bg-spectrum-cool glow-portrait absolute inset-[-12px] rounded-[16px] blur-[30px]"
                   />
                   <div
                     class="relative overflow-hidden rounded-[10px] border border-white/[0.12]"
@@ -938,10 +912,7 @@ onUnmounted(() => {
         </section>
 
         <!-- rainbow divider -->
-        <div
-          class="animate-rainbow-pan h-[2px]"
-          style="background-image: var(--gx-rainbow)"
-        />
+        <div class="animate-rainbow-pan bg-rainbow h-[2px]" />
 
         <section id="build-your-own" class="py-14">
           <h2 class="text-fg-dim mb-5 text-xs tracking-[0.16em] uppercase">
@@ -966,8 +937,7 @@ onUnmounted(() => {
                 point.
               </p>
               <p
-                class="mt-[22px] rounded-[10px] border border-white/[0.08] px-4 py-3 text-[13px] break-all"
-                style="background: var(--color-surface)"
+                class="surface-bg mt-[22px] rounded-[10px] border border-white/[0.08] px-4 py-3 text-[13px] break-all"
               >
                 <span class="text-lime" aria-hidden="true">~ % </span>
                 <code>git clone {{ AGENTS_REPO_URL }}</code>
@@ -977,8 +947,7 @@ onUnmounted(() => {
                   :href="AGENTS_REPO_URL"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-bg animate-rainbow-pan rounded-lg px-[22px] py-[13px] text-[13px] font-bold no-underline"
-                  style="background-image: var(--gx-rainbow-cta)"
+                  class="text-bg animate-rainbow-pan bg-rainbow-cta rounded-lg px-[22px] py-[13px] text-[13px] font-bold no-underline"
                 >
                   get the agent &rarr;
                 </a>
@@ -986,8 +955,7 @@ onUnmounted(() => {
             </div>
 
             <div
-              class="rounded-xl border border-white/[0.08] p-5 sm:p-[30px] lg:flex-[0.95] lg:self-start"
-              style="background: var(--color-surface)"
+              class="surface-bg rounded-xl border border-white/[0.08] p-5 sm:p-[30px] lg:flex-[0.95] lg:self-start"
             >
               <h3 class="mb-[14px] text-[12.5px] text-[#737b8a]">
                 <span class="text-lime" aria-hidden="true">~ %</span>
@@ -1047,19 +1015,13 @@ onUnmounted(() => {
 
     <!-- Rave toast: visual only, announced via toastAnnouncement below. -->
     <div
-      class="bg-bg border-purple pointer-events-none fixed bottom-9 left-1/2 z-[9999] -translate-x-1/2 rounded-full border-[1.5px] px-[26px] py-[14px] font-mono text-sm font-bold whitespace-nowrap text-white"
+      class="rave-toast bg-bg border-purple pointer-events-none fixed bottom-9 left-1/2 z-[9999] -translate-x-1/2 rounded-full border-[1.5px] px-[26px] py-[14px] font-mono text-sm font-bold whitespace-nowrap text-white"
       :class="
         toastVisible
           ? 'translate-y-0 opacity-100'
           : 'translate-y-[10px] opacity-0'
       "
       aria-hidden="true"
-      style="
-        box-shadow: 0 0 40px rgba(168, 85, 247, 0.6);
-        transition:
-          opacity 0.35s ease,
-          transform 0.35s ease;
-      "
     >
       {{ toastText }}
     </div>

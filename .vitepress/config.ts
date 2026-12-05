@@ -215,6 +215,9 @@ export default defineConfig({
   title: SITE_TITLE,
   description: DESCRIPTION,
   lang: "en-US",
+  // Dark-only site: the color-mode composable would inject a runtime <style> element
+  // that no build-time CSP hash can cover.
+  appearance: false,
   // Repo-root markdown is contributor documentation, not site content. Without
   // this, VitePress renders README.md to /README with the homepage canonical and
   // JSON-LD and lists it in the sitemap. index.md and privacy.md are the only

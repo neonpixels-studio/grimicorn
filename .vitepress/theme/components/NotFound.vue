@@ -28,15 +28,7 @@ onMounted(() => {
   >
     <!-- ambient glow -->
     <div
-      class="pointer-events-none absolute top-[-200px] right-[-160px] h-[680px] w-[680px] blur-[24px]"
-      style="
-        background: radial-gradient(
-          circle,
-          rgba(168, 85, 247, 0.2),
-          rgba(34, 211, 238, 0.09) 45%,
-          transparent 70%
-        );
-      "
+      class="ambient-glow pointer-events-none absolute top-[-200px] right-[-160px] h-[680px] w-[680px] blur-[24px]"
     />
 
     <main
@@ -55,12 +47,7 @@ onMounted(() => {
 
       <!-- big rainbow 404 -->
       <h1
-        class="font-display animate-rainbow-pan m-0 bg-clip-text font-bold tracking-[-0.04em] text-transparent select-none"
-        style="
-          font-size: clamp(6rem, 22vw, 12rem);
-          line-height: 0.9;
-          background-image: var(--gx-rainbow);
-        "
+        class="font-display animate-rainbow-pan bg-rainbow m-0 bg-clip-text text-[length:clamp(6rem,22vw,12rem)] leading-[0.9] font-bold tracking-[-0.04em] text-transparent select-none"
       >
         404
       </h1>
@@ -83,8 +70,7 @@ onMounted(() => {
       <div class="mb-12 flex flex-wrap justify-center gap-[14px]">
         <a
           href="/"
-          class="text-bg animate-rainbow-pan rounded-lg px-[22px] py-[13px] text-[13px] font-bold no-underline"
-          style="background-image: var(--gx-rainbow-cta)"
+          class="text-bg animate-rainbow-pan bg-rainbow-cta rounded-lg px-[22px] py-[13px] text-[13px] font-bold no-underline"
         >
           &#x25B8; back to home
         </a>
@@ -100,8 +86,7 @@ onMounted(() => {
 
       <!-- terminal trace -->
       <div
-        class="mx-auto max-w-[520px] overflow-hidden rounded-xl border border-white/[0.08] text-left text-[13px] leading-loose text-[#d4d4d8]"
-        style="background: #08080a; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4)"
+        class="surface-bg panel-shadow mx-auto max-w-[520px] overflow-hidden rounded-xl border border-white/[0.08] text-left text-[13px] leading-loose text-[#d4d4d8]"
       >
         <div
           class="flex items-center gap-[14px] border-b border-white/[0.07] bg-white/[0.015] px-[18px] py-3"

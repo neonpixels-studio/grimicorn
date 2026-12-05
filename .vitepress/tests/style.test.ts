@@ -123,10 +123,18 @@ describe("brand rainbow gradient token", () => {
     expect(block).not.toContain(RAINBOW_LOOP_LITERAL);
   });
 
-  it("paints the templates from the tokens with no inline gradient literal left", () => {
+  it("paints the templates from the tokens via style.css classes, with no gradient literal left", () => {
+    expect(strippedCss).toMatch(
+      new RegExp(`\\.bg-rainbow\\{background-image:var\\(${RAINBOW_TOKEN}\\)`),
+    );
+    expect(strippedCss).toMatch(
+      new RegExp(
+        `\\.bg-rainbow-cta\\{background-image:var\\(${RAINBOW_CTA_TOKEN}\\)`,
+      ),
+    );
     [strippedGrimicornPage, strippedNotFound].forEach((template) => {
-      expect(template).toContain(`var(${RAINBOW_TOKEN})`);
-      expect(template).toContain(`var(${RAINBOW_CTA_TOKEN})`);
+      expect(template).toContain("bg-rainbow");
+      expect(template).toContain("bg-rainbow-cta");
       expect(template).not.toContain(RAINBOW_LOOP_LITERAL);
       expect(template).not.toContain(RAINBOW_CTA_LITERAL);
     });
@@ -555,16 +563,20 @@ describe("colorful button resting contrast", () => {
 
   // Mirrors the "brand background token" describe's single-source-of-truth
   // guard (:60-83) for the surface token this diff introduces: the literal
-  // must live in exactly one place, and its one consumer (the terminal card
-  // in GrimicornPage.vue) must reference it via var(), not repeat the hex
+  // must live in exactly one place, and its one consumer (the .surface-bg rule
+  // that GrimicornPage.vue's cards use) must reference it via var(), not repeat the hex
   // value — otherwise the card can regress to a hardcoded literal and only a
   // snapshot (routinely regenerated with `-u`) would notice.
   it("keeps --color-surface's literal in exactly one place and consumed via var()", () => {
     const surfaceHex = readColorTokenHex("--color-surface");
     expect(countOccurrences(css, surfaceHex)).toBe(1);
 
+    expect(stripWhitespace(css)).toContain(
+      ".surface-bg{background:var(--color-surface);}",
+    );
+
     const grimicornPage = readFileSync(GRIMICORN_PAGE_PATH, "utf8");
-    expect(grimicornPage).toContain("var(--color-surface)");
+    expect(grimicornPage).toContain("surface-bg");
     expect(grimicornPage).not.toContain(surfaceHex);
   });
 });

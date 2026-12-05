@@ -24,12 +24,11 @@
    that trailing stop, for the solid-fill CTA buttons.
 
    --color-surface lives here rather than in @theme above for the same reason
-   as the --gx-* tokens: its only consumer is a raw `var()` in a template
-   inline style (GrimicornPage.vue's terminal card background), not a
-   generated Tailwind utility or another declaration in this stylesheet.
-   Tailwind v4 only guarantees it emits @theme tokens that something in the
-   compiled CSS actually references, so a template-only consumer belongs in
-   plain :root instead. */
+   as the --gx-* tokens: its only consumer is a raw `var()` in a plain rule
+   below (.surface-bg), not a generated Tailwind utility. Tailwind v4 only
+   guarantees it emits @theme tokens that something in the compiled CSS
+   actually references, so a plain-rule consumer belongs in plain :root
+   instead. */
 :root {
   color-scheme: dark;
   --gx-rainbow: linear-gradient(
@@ -127,6 +126,54 @@ body {
   animation-iteration-count: infinite;
 }
 
+/* Static paint that used to be inline style attributes. A Content-Security-Policy
+   style hash cannot cover a style attribute, so none may be left in the
+   server-rendered HTML. These rules are unlayered like the animation classes
+   above, so they win over Tailwind utilities exactly as the inline styles did. */
+.gx-page {
+  transition: filter 0.4s ease;
+}
+
+.ambient-glow {
+  background: radial-gradient(
+    circle,
+    rgba(168, 85, 247, 0.2),
+    rgba(34, 211, 238, 0.09) 45%,
+    transparent 70%
+  );
+}
+
+.bg-rainbow {
+  background-image: var(--gx-rainbow);
+}
+
+.bg-rainbow-cta {
+  background-image: var(--gx-rainbow-cta);
+}
+
+.bg-spectrum {
+  background: linear-gradient(135deg, #ff2d9b, #facc15, #22d3ee, #a855f7);
+}
+
+.bg-spectrum-cool {
+  background: linear-gradient(135deg, #22d3ee, #a855f7, #ff2d9b);
+}
+
+.surface-bg {
+  background: var(--color-surface);
+}
+
+.panel-shadow {
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+}
+
+.rave-toast {
+  box-shadow: 0 0 40px rgba(168, 85, 247, 0.6);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+
 .animate-blink {
   animation: gx-blink 1.1s step-end infinite;
 }
@@ -161,6 +208,16 @@ body {
   .animate-dot {
     box-shadow: none;
   }
+}
+
+/* After the reduced-motion block above: the static glow opacity must still beat
+   .animate-glow-pulse's reduced-motion opacity, as the inline style did. */
+.glow-hero {
+  opacity: 0.32;
+}
+
+.glow-portrait {
+  opacity: 0.34;
 }
 
 /* The skip-to-content link ships visually hidden via Tailwind's `sr-only`; on
