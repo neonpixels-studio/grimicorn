@@ -63,6 +63,7 @@
     "vue-tsc": "^3.3.14"
   },
   "dependencies": {
+    "@neon-pixels/sentry": "^0.9.0",
     "@sentry/vue": "^11.17.0",
     "vue": "^3.5.46"
   }

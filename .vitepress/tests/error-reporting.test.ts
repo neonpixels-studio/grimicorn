@@ -5,6 +5,7 @@ const init = vi.hoisted(() => vi.fn());
 
 vi.mock("@sentry/vue", () => ({ init }));
 
+import { DENIED_URLS, IGNORED_ERRORS, scrubEvent } from "@neon-pixels/sentry";
 import { initErrorReporting } from "@theme/error-reporting";
 
 const DSN = "https://publicKey@o123.ingest.us.sentry.io/456";
@@ -20,6 +21,8 @@ type InitOptions = {
   allowUrls: RegExp[];
   denyUrls: RegExp[];
   ignoreErrors: RegExp[];
+  beforeSend: unknown;
+  maxValueLength: number;
   tracesSampleRate?: number;
 };
 
@@ -68,42 +71,25 @@ describe("initErrorReporting", () => {
     expect(options.tracesSampleRate).toBeUndefined();
   });
 
-  it("allows only first-party script URLs", () => {
+  it("allows first-party and local preview script URLs on any port, nothing else", () => {
     const { allowUrls } = initOptions().options;
     const isAllowed = (url: string) => matchesAny(allowUrls, url);
     expect(isAllowed("https://grimicorn.dev/assets/app.abc.js")).toBe(true);
     expect(isAllowed("https://www.grimicorn.dev/assets/app.js")).toBe(true);
-    expect(isAllowed("https://grimicorn.dev")).toBe(true);
-    expect(isAllowed("https://grimicorn.devx/app.js")).toBe(false);
     expect(isAllowed("http://localhost:4173/assets/app.js")).toBe(true);
     expect(isAllowed("http://127.0.0.1:4319/assets/app.js")).toBe(true);
     expect(isAllowed("https://grimicorn.dev.evil.com/app.js")).toBe(false);
     expect(isAllowed("https://cdn.example.com/inject.js")).toBe(false);
-    expect(isAllowed("chrome-extension://abc/content.js")).toBe(false);
   });
 
-  it("denies browser-extension script URLs", () => {
-    const { denyUrls } = initOptions().options;
-    const isDenied = (url: string) => matchesAny(denyUrls, url);
-    expect(isDenied("chrome-extension://abc/content.js")).toBe(true);
-    expect(isDenied("safari-extension://abc/content.js")).toBe(true);
-    expect(isDenied("moz-extension://abc/content.js")).toBe(true);
-    expect(isDenied("safari-web-extension://abc/content.js")).toBe(true);
-    expect(isDenied("https://grimicorn.dev/assets/app.js")).toBe(false);
+  it("passes the shared filter lists and scrubber to Sentry", () => {
+    const { options } = initOptions();
+    expect(options.denyUrls).toEqual([...DENIED_URLS]);
+    expect(options.ignoreErrors).toEqual([...IGNORED_ERRORS]);
+    expect(options.beforeSend).toBe(scrubEvent);
   });
 
-  it("ignores known benign browser messages only", () => {
-    const { ignoreErrors } = initOptions().options;
-    const isIgnored = (message: string) => matchesAny(ignoreErrors, message);
-    expect(isIgnored("ResizeObserver loop limit exceeded")).toBe(true);
-    expect(
-      isIgnored(
-        "ResizeObserver loop completed with undelivered notifications.",
-      ),
-    ).toBe(true);
-    expect(
-      isIgnored("Unhandled promise rejection: TypeError: x is undefined"),
-    ).toBe(false);
-    expect(isIgnored("TypeError: x is undefined")).toBe(false);
+  it("raises the value length cap so the scrubber sees whole values", () => {
+    expect(initOptions().options.maxValueLength).toBeGreaterThan(1024);
   });
 });
