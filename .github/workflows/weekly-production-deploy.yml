@@ -24,7 +24,7 @@ jobs:
   # verifies the deploy. It only runs on main and files its own failure issue.
   deploy:
     if: ${{ inputs.verify_deploy_id == '' }}
-    uses: neonpixels-studio/packages/.github/workflows/production-deploy.yml@0933f71775638fe8e95f4277a8510afd82213a33 # 2026-12-03 main
+    uses: neonpixels-studio/packages/.github/workflows/production-deploy.yml@815daec8c6f0706b32dd4f56506ab0f12ec510ed # 2026-12-03 main
     permissions:
       contents: read
       actions: read
