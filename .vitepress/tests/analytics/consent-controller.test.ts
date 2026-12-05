@@ -15,6 +15,12 @@ function analyticsWindow() {
   return window as unknown as Record<string, unknown>;
 }
 
+const GA_DISABLE_KEY = `ga-disable-${MEASUREMENT_ID}`;
+
+function gaDisabled() {
+  return analyticsWindow()[GA_DISABLE_KEY];
+}
+
 function gaScripts() {
   return document.querySelectorAll('script[src*="googletagmanager.com"]');
 }
@@ -41,7 +47,7 @@ afterEach(() => {
   gaScripts().forEach((script) => script.remove());
   document.cookie = "_ga=; max-age=0; path=/";
   document.cookie = "keep=; max-age=0; path=/";
-  delete analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`];
+  delete analyticsWindow()[GA_DISABLE_KEY];
   delete analyticsWindow().dataLayer;
   delete analyticsWindow().gtag;
   vi.unstubAllEnvs();
@@ -151,6 +157,11 @@ describe("unavailable storage", () => {
     expect(controller.bannerOpen.value).toBe(true);
     expect(gaScripts()).toHaveLength(0);
     expect(() => controller.acceptAnalytics()).not.toThrow();
+    expect(gaScripts()).toHaveLength(1);
+    expect(controller.bannerOpen.value).toBe(false);
+
+    controller.declineAnalytics();
+    expect(gaDisabled()).toBe(true);
   });
 });
 
@@ -169,7 +180,7 @@ describe("accept, withdraw, and reopen", () => {
     expect(controller.reopenRequests.value).toBe(1);
 
     controller.declineAnalytics();
-    expect(analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`]).toBe(true);
+    expect(gaDisabled()).toBe(true);
     expect(storedChoice().choice).toBe("denied");
     expect(controller.bannerOpen.value).toBe(false);
   });
@@ -182,7 +193,7 @@ describe("accept, withdraw, and reopen", () => {
     controller.declineAnalytics();
     controller.acceptAnalytics();
 
-    expect(analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`]).toBe(false);
+    expect(gaDisabled()).toBe(false);
     expect(gaScripts()).toHaveLength(1);
   });
 
@@ -193,7 +204,7 @@ describe("accept, withdraw, and reopen", () => {
 
     controller.declineAnalytics();
 
-    expect(analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`]).toBe(true);
+    expect(gaDisabled()).toBe(true);
   });
 
   it("decline expires every GA property cookie and leaves other cookies alone", async () => {
