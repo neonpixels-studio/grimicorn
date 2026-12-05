@@ -46,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   gaScripts().forEach((script) => script.remove());
   document.cookie = "_ga=; max-age=0; path=/";
+  document.cookie = "_ga_ABC123=; max-age=0; path=/";
   document.cookie = "keep=; max-age=0; path=/";
   delete analyticsWindow()[GA_DISABLE_KEY];
   delete analyticsWindow().dataLayer;
@@ -75,6 +76,7 @@ describe("initAnalyticsConsent", () => {
     expect(hasGaCookie()).toBe(false);
     expect(controller.bannerOpen.value).toBe(false);
     expect(gaScripts()).toHaveLength(0);
+    expect(storedChoice().choice).toBe("denied");
   });
 
   it("clears a lingering GA cookie and prompts again after an expired accept", async () => {
@@ -88,7 +90,7 @@ describe("initAnalyticsConsent", () => {
     expect(gaScripts()).toHaveLength(0);
   });
 
-  it("loads GA without prompting after an accept stored in the old record shape", async () => {
+  it("loads GA without prompting after a legacy "accepted" value and rewrites it to "granted"", async () => {
     storeChoice("accepted");
     const controller = await loadController();
     controller.initAnalyticsConsent();
