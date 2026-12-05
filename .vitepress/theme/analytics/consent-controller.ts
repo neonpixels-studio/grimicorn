@@ -1,18 +1,12 @@
 import { ref } from "vue";
-import { hasPrivacyOptOut } from "../../privacy-opt-out";
 import {
-  CONSENT_CHOICES,
-  getConsentStorage,
-  shouldLoadAnalytics,
-  shouldPromptForConsent,
-  writeConsentChoice,
-  type ConsentStorage,
-} from "./consent";
-import {
-  clearGoogleAnalyticsCookies,
-  disableGoogleAnalytics,
+  createBrowserStorage,
+  createConsent,
   loadGoogleAnalytics,
-} from "./googleAnalytics";
+  type Consent,
+} from "@neon-pixels/consent";
+
+export const CONSENT_APP_NAME = "grimicorn";
 
 // Empty on every build except the production deploy (see config.ts), which
 // leaves analytics, the banner, and the footer link out entirely.
@@ -28,49 +22,63 @@ export const reopenRequests = ref(0);
 // Live binding: read through the module namespace, never copied.
 export let reopenTrigger: Element | null = null;
 
-let storage: ConsentStorage | null = null;
+// Created on the client only, because it reads browser globals.
+let consent: Consent | null = null;
 
-function consentStorage() {
-  storage = storage ?? getConsentStorage();
-  return storage;
+function createBrowserConsent() {
+  return createConsent({
+    app: CONSENT_APP_NAME,
+    services: MEASUREMENT_ID
+      ? { analytics: { measurementId: MEASUREMENT_ID } }
+      : {},
+    storage: createBrowserStorage(() => window.localStorage),
+    navigator,
+    window,
+  });
+}
+
+function startGoogleAnalytics() {
+  loadGoogleAnalytics(MEASUREMENT_ID, { document, window });
 }
 
 // Called once from the root layout's onMounted.
 export function initAnalyticsConsent() {
-  const privacySignalPresent = hasPrivacyOptOut();
-  analyticsAvailable.value = Boolean(MEASUREMENT_ID) && !privacySignalPresent;
-  if (privacySignalPresent) {
-    clearGoogleAnalyticsCookies();
+  consent = createBrowserConsent();
+  if (consent.status === "signal") {
+    consent.clearCookies();
+    return;
   }
+  analyticsAvailable.value = Boolean(MEASUREMENT_ID);
   if (!analyticsAvailable.value) {
     return;
   }
-  if (shouldLoadAnalytics(consentStorage(), privacySignalPresent)) {
-    loadGoogleAnalytics(MEASUREMENT_ID);
+  if (consent.status === "granted") {
+    startGoogleAnalytics();
   } else {
     // A declined, expired, or malformed choice: a cookie another tab wrote after
     // the withdrawal must not linger.
-    clearGoogleAnalyticsCookies();
+    consent.clearCookies();
   }
-  bannerOpen.value = shouldPromptForConsent(
-    consentStorage(),
-    privacySignalPresent,
-  );
+  bannerOpen.value = consent.shouldPrompt;
 }
 
 export function acceptAnalytics() {
-  if (!analyticsAvailable.value) {
+  if (!consent || !analyticsAvailable.value) {
     return;
   }
-  writeConsentChoice(consentStorage(), CONSENT_CHOICES.accepted);
-  loadGoogleAnalytics(MEASUREMENT_ID);
+  consent.grant();
+  startGoogleAnalytics();
   bannerOpen.value = false;
 }
 
 export function declineAnalytics() {
-  writeConsentChoice(consentStorage(), CONSENT_CHOICES.declined);
-  disableGoogleAnalytics(MEASUREMENT_ID);
-  clearGoogleAnalyticsCookies();
+  if (!consent) {
+    return;
+  }
+  consent.deny();
+  // deny() only expires cookies after a known grant; the privacy page promises
+  // that declining always removes them.
+  consent.clearCookies();
   bannerOpen.value = false;
 }
 
