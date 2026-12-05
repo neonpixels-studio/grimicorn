@@ -40,10 +40,13 @@ beforeEach(() => {
 afterEach(() => {
   gaScripts().forEach((script) => script.remove());
   document.cookie = "_ga=; max-age=0; path=/";
+  document.cookie = "keep=; max-age=0; path=/";
   delete analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`];
   delete analyticsWindow().dataLayer;
+  delete analyticsWindow().gtag;
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("initAnalyticsConsent", () => {
@@ -134,6 +137,23 @@ describe("initAnalyticsConsent", () => {
   });
 });
 
+describe("unavailable storage", () => {
+  it("fails closed: prompts, loads nothing, and does not throw on accept", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const controller = await loadController();
+
+    expect(() => controller.initAnalyticsConsent()).not.toThrow();
+    expect(controller.bannerOpen.value).toBe(true);
+    expect(gaScripts()).toHaveLength(0);
+    expect(() => controller.acceptAnalytics()).not.toThrow();
+  });
+});
+
 describe("accept, withdraw, and reopen", () => {
   it("accept loads GA once and closes the banner; decline withdraws it", async () => {
     const controller = await loadController();
@@ -152,6 +172,42 @@ describe("accept, withdraw, and reopen", () => {
     expect(analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`]).toBe(true);
     expect(storedChoice().choice).toBe("denied");
     expect(controller.bannerOpen.value).toBe(false);
+  });
+
+  it("accepting again after a decline re-enables hits without a second script", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+
+    controller.acceptAnalytics();
+    controller.declineAnalytics();
+    controller.acceptAnalytics();
+
+    expect(analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`]).toBe(false);
+    expect(gaScripts()).toHaveLength(1);
+  });
+
+  it("decline sets the GA disable flag after a grant stored on an earlier visit", async () => {
+    storeChoice("granted");
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+
+    controller.declineAnalytics();
+
+    expect(analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`]).toBe(true);
+  });
+
+  it("decline expires every GA property cookie and leaves other cookies alone", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    document.cookie = "_ga=1; path=/";
+    document.cookie = "_ga_ABC123=2; path=/";
+    document.cookie = "keep=3; path=/";
+
+    controller.declineAnalytics();
+
+    expect(hasGaCookie()).toBe(false);
+    expect(document.cookie).not.toMatch(/_ga_ABC123=[^;]/);
+    expect(document.cookie).toContain("keep=3");
   });
 
   it("decline clears GA cookies even when no grant was ever recorded", async () => {
