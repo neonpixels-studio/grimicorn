@@ -90,7 +90,7 @@ describe("initAnalyticsConsent", () => {
     expect(gaScripts()).toHaveLength(0);
   });
 
-  it("loads GA without prompting after a legacy "accepted" value and rewrites it to "granted"", async () => {
+  it("loads GA without prompting after a legacy accepted value and rewrites it to granted", async () => {
     storeChoice("accepted");
     const controller = await loadController();
     controller.initAnalyticsConsent();
