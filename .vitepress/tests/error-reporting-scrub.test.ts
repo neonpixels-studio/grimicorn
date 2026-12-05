@@ -62,4 +62,15 @@ describe("initErrorReporting event scrubbing", () => {
     initErrorReporting(createApp({}), DSN);
     expect(getClient()?.getIntegrationByName("BrowserSession")).toBeUndefined();
   });
+
+  it("scrubs a secret that straddles Sentry's default value length cap", async () => {
+    const error = new Error(`${"x".repeat(240)} key ${SECRET}`);
+    error.stack = `Error: ${error.message}\n    at checkout (https://grimicorn.dev/assets/app.abc.js:1:1)`;
+    initErrorReporting(createApp({}), DSN);
+    captureException(error);
+    await flush(2000);
+    const payload = sentTransportPayloads.join("");
+    expect(payload).toContain("xxxx");
+    expect(payload).not.toContain(SECRET.slice(0, 12));
+  });
 });
