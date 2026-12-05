@@ -6,7 +6,7 @@ const readRepoFile = (relativePath: string) =>
   readFileSync(resolve(process.cwd(), relativePath), "utf8");
 
 const SYNC_SECTION =
-  /# np-sync:begin repo-specific\n([\s\S]*?)# np-sync:end repo-specific/;
+  /# np-sync:begin repo-specific\r?\n([\s\S]*?)# np-sync:end repo-specific/;
 
 const repoSpecificSection = (hookPath: string) => {
   const match = readRepoFile(hookPath).match(SYNC_SECTION);
@@ -38,8 +38,13 @@ describe("synced templates from @neon-pixels/scripts", () => {
   });
 
   it("assigns grimicorn on both Dependabot ecosystems", () => {
-    const dependabot = readRepoFile(".github/dependabot.yml");
-    expect(dependabot.match(/- grimicorn/g)).toHaveLength(2);
+    const ecosystemBlocks = readRepoFile(".github/dependabot.yml")
+      .split(/^\s*- package-ecosystem:/m)
+      .slice(1);
+    expect(ecosystemBlocks).toHaveLength(2);
+    ecosystemBlocks.forEach((block) => {
+      expect(block).toMatch(/^\s+- grimicorn$/m);
+    });
   });
 
   it("declares the synced engines range", () => {
