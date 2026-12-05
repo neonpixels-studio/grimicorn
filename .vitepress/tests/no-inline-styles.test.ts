@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // A style attribute in the server-rendered HTML cannot be covered by a hashed
@@ -13,6 +13,8 @@ const THEME_DIR = join(PROJECT_ROOT, ".vitepress/theme");
 const MARKDOWN_PAGES = ["index.md", "privacy.md"];
 
 const STYLE_ATTRIBUTE_PATTERN = /(?:^|\s)(?:v-bind:|:)?style\s*=/;
+// An object binding such as v-bind="{ style: pageStyle }" renders a style attribute too.
+const V_BIND_STYLE_OBJECT_PATTERN = /(?:^|\s)v-bind\s*=\s*"[^"]*\bstyle\b/;
 const V_SHOW_PATTERN = /(?:^|\s)v-show\b/;
 const TEMPLATE_BLOCK_PATTERN = /<template[\s>][\s\S]*<\/template>/;
 
@@ -35,6 +37,9 @@ function findViolations(markup: string) {
   if (STYLE_ATTRIBUTE_PATTERN.test(markup)) {
     violations.push("style attribute or :style binding");
   }
+  if (V_BIND_STYLE_OBJECT_PATTERN.test(markup)) {
+    violations.push("v-bind object carrying style");
+  }
   if (V_SHOW_PATTERN.test(markup)) {
     violations.push("v-show");
   }
@@ -54,6 +59,10 @@ describe("violation detector", () => {
     ],
     ["a :style binding", `<div :style="pageStyle"></div>`],
     ["a v-bind:style binding", `<div v-bind:style="pageStyle"></div>`],
+    [
+      "a v-bind object carrying style",
+      `<div v-bind="{ style: pageStyle }"></div>`,
+    ],
     ["v-show", `<div v-show="open"></div>`],
   ])("flags %s", (_description, markup) => {
     expect(findViolations(markup)).not.toEqual([]);
@@ -74,7 +83,7 @@ describe("theme templates", () => {
   const vueFiles = findVueTemplates(THEME_DIR);
 
   it("covers the page components, so the scan cannot pass by finding nothing", () => {
-    const names = vueFiles.map((file) => file.split("/").pop());
+    const names = vueFiles.map((file) => basename(file));
     expect(names).toEqual(
       expect.arrayContaining([
         "GrimicornPage.vue",
@@ -94,8 +103,8 @@ describe("theme templates", () => {
 });
 
 describe("markdown pages", () => {
-  it.each(MARKDOWN_PAGES)("%s has no raw style attribute", (page) => {
-    const source = readRepoFile(join(PROJECT_ROOT, page));
-    expect(STYLE_ATTRIBUTE_PATTERN.test(source)).toBe(false);
+  // VitePress compiles markdown as a Vue template, so the same rules apply.
+  it.each(MARKDOWN_PAGES)("%s has no style attribute or v-show", (page) => {
+    expect(findViolations(readRepoFile(join(PROJECT_ROOT, page)))).toEqual([]);
   });
 });

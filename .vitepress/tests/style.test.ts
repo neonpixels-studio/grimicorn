@@ -96,12 +96,6 @@ describe("brand background token", () => {
 
 describe("brand rainbow gradient token", () => {
   const strippedCss = stripWhitespace(readStyleCss());
-  const strippedGrimicornPage = stripWhitespace(
-    readFileSync(GRIMICORN_PAGE_PATH, "utf8"),
-  );
-  const strippedNotFound = stripWhitespace(
-    readFileSync(NOT_FOUND_PATH, "utf8"),
-  );
 
   it("defines both rainbow tokens with their gradient literals in style.css", () => {
     expect(strippedCss).toContain(`${RAINBOW_TOKEN}:${RAINBOW_LOOP_LITERAL}`);
@@ -132,11 +126,14 @@ describe("brand rainbow gradient token", () => {
         `\\.bg-rainbow-cta\\{background-image:var\\(${RAINBOW_CTA_TOKEN}\\)`,
       ),
     );
-    [strippedGrimicornPage, strippedNotFound].forEach((template) => {
-      expect(template).toContain("bg-rainbow");
-      expect(template).toContain("bg-rainbow-cta");
-      expect(template).not.toContain(RAINBOW_LOOP_LITERAL);
-      expect(template).not.toContain(RAINBOW_CTA_LITERAL);
+    [GRIMICORN_PAGE_PATH, NOT_FOUND_PATH].forEach((templatePath) => {
+      const template = readFileSync(templatePath, "utf8");
+      const strippedTemplate = stripWhitespace(template);
+      // Whole class tokens: "bg-rainbow" alone also matches inside "bg-rainbow-cta".
+      expect(template).toMatch(/(?:^|[\s"'])bg-rainbow(?=[\s"'])/);
+      expect(template).toMatch(/(?:^|[\s"'])bg-rainbow-cta(?=[\s"'])/);
+      expect(strippedTemplate).not.toContain(RAINBOW_LOOP_LITERAL);
+      expect(strippedTemplate).not.toContain(RAINBOW_CTA_LITERAL);
     });
   });
 });
@@ -563,9 +560,9 @@ describe("colorful button resting contrast", () => {
 
   // Mirrors the "brand background token" describe's single-source-of-truth
   // guard (:60-83) for the surface token this diff introduces: the literal
-  // must live in exactly one place, and its one consumer (the .surface-bg rule
-  // that GrimicornPage.vue's cards use) must reference it via var(), not repeat the hex
-  // value — otherwise the card can regress to a hardcoded literal and only a
+  // must live in exactly one place, and its consumers (the .surface-bg rule
+  // that the GrimicornPage.vue and NotFound.vue cards use) must reference it via
+  // var(), not repeat the hex value — otherwise the card can regress to a hardcoded literal and only a
   // snapshot (routinely regenerated with `-u`) would notice.
   it("keeps --color-surface's literal in exactly one place and consumed via var()", () => {
     const surfaceHex = readColorTokenHex("--color-surface");
@@ -575,9 +572,11 @@ describe("colorful button resting contrast", () => {
       ".surface-bg{background:var(--color-surface);}",
     );
 
-    const grimicornPage = readFileSync(GRIMICORN_PAGE_PATH, "utf8");
-    expect(grimicornPage).toContain("surface-bg");
-    expect(grimicornPage).not.toContain(surfaceHex);
+    [GRIMICORN_PAGE_PATH, NOT_FOUND_PATH].forEach((templatePath) => {
+      const template = readFileSync(templatePath, "utf8");
+      expect(template).toContain("surface-bg");
+      expect(template).not.toContain(surfaceHex);
+    });
   });
 });
 
