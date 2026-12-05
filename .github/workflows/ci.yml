@@ -50,6 +50,9 @@ jobs:
       - name: Setup Node project
         uses: ./.github/actions/setup-node-project
 
+      - name: Check synced templates for drift
+        run: npx --no-install np-sync-templates --stack vitepress --check
+
       - name: Check action pinning
         run: npx --no-install np-check-action-pinning
 

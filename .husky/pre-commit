@@ -1,3 +1,4 @@
+# np-sync:begin repo-specific
 # dotenvx: refuse the commit if any tracked .env* file holds plaintext values.
 # `ext precommit` is deprecated in favor of `dotenvx protect`, but protect is not
 # a gate: it exits 0 even with plaintext staged, and it installs a required clean
@@ -6,8 +7,17 @@
 # deprecation warning.
 npx dotenvx ext precommit
 
+# Fail closed: the template below only warns, which would let a commit skip the scan.
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "gitleaks is not installed; install it with 'brew install gitleaks' (see the Requirements section of README.md for other platforms); the pre-commit secret scan cannot run without it." >&2
   exit 1
 fi
+# np-sync:end repo-specific
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "WARNING: gitleaks is not installed, so the pre-commit secret scan was SKIPPED." >&2
+  echo "Install it to enable the local scan (e.g. 'brew install gitleaks'); see https://github.com/gitleaks/gitleaks#installing" >&2
+  exit 0
+fi
+
 gitleaks git --staged --redact --config .gitleaks.toml
