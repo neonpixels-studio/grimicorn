@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-
-import { CONSENT_STORAGE_KEY } from "../../theme/analytics/consent";
-import { GA_SCRIPT_ELEMENT_ID } from "../../theme/analytics/googleAnalytics";
+import { stubPrivacySignal } from "@neon-pixels/consent/testing";
 
 const MEASUREMENT_ID = "G-CTRL123";
+const STORAGE_KEY = "grimicorn:analytics-consent";
+const ONE_MINUTE_MS = 60_000;
 
-async function loadController() {
+async function loadController(measurementId: string = MEASUREMENT_ID) {
   vi.resetModules();
-  vi.stubEnv("VITE_GA_MEASUREMENT_ID", MEASUREMENT_ID);
+  vi.stubEnv("VITE_GA_MEASUREMENT_ID", measurementId);
   return import("../../theme/analytics/consent-controller");
 }
 
@@ -15,8 +15,28 @@ function analyticsWindow() {
   return window as unknown as Record<string, unknown>;
 }
 
-function gaScript() {
-  return document.getElementById(GA_SCRIPT_ELEMENT_ID);
+const GA_DISABLE_KEY = `ga-disable-${MEASUREMENT_ID}`;
+
+function gaDisabled() {
+  return analyticsWindow()[GA_DISABLE_KEY];
+}
+
+function gaScripts() {
+  return document.querySelectorAll('script[src*="googletagmanager.com"]');
+}
+
+function storeChoice(choice: string, expiresAt = Date.now() + ONE_MINUTE_MS) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ choice, expiresAt }));
+}
+
+// happy-dom keeps an expired cookie as an empty `_ga=` entry, so only a cookie
+// that still carries a value counts as not cleared.
+function hasGaCookie() {
+  return /(^|;\s*)_ga=[^;]/.test(document.cookie);
+}
+
+function storedChoice() {
+  return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
 }
 
 beforeEach(() => {
@@ -24,13 +44,16 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  gaScript()?.remove();
+  gaScripts().forEach((script) => script.remove());
   document.cookie = "_ga=; max-age=0; path=/";
-  delete analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`];
+  document.cookie = "_ga_ABC123=; max-age=0; path=/";
+  document.cookie = "keep=; max-age=0; path=/";
+  delete analyticsWindow()[GA_DISABLE_KEY];
   delete analyticsWindow().dataLayer;
   delete analyticsWindow().gtag;
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("initAnalyticsConsent", () => {
@@ -38,89 +61,197 @@ describe("initAnalyticsConsent", () => {
     const controller = await loadController();
     controller.initAnalyticsConsent();
 
+    expect(controller.analyticsAvailable.value).toBe(true);
     expect(controller.bannerOpen.value).toBe(true);
-    expect(gaScript()).toBeNull();
+    expect(gaScripts()).toHaveLength(0);
     expect(analyticsWindow().dataLayer).toBe(undefined);
   });
 
   it("clears a lingering GA cookie after a stored decline", async () => {
-    localStorage.setItem(
-      CONSENT_STORAGE_KEY,
-      JSON.stringify({ choice: "declined", expiresAt: Date.now() + 60_000 }),
-    );
+    storeChoice("declined");
     document.cookie = "_ga=1; path=/";
     const controller = await loadController();
     controller.initAnalyticsConsent();
 
-    expect(document.cookie).not.toContain("_ga=");
-    expect(gaScript()).toBeNull();
+    expect(hasGaCookie()).toBe(false);
+    expect(controller.bannerOpen.value).toBe(false);
+    expect(gaScripts()).toHaveLength(0);
+    expect(storedChoice().choice).toBe("denied");
   });
 
-  it("loads GA without prompting after a stored accept", async () => {
-    localStorage.setItem(
-      CONSENT_STORAGE_KEY,
-      JSON.stringify({ choice: "accepted", expiresAt: Date.now() + 60_000 }),
-    );
+  it("clears a lingering GA cookie and prompts again after an expired accept", async () => {
+    storeChoice("accepted", Date.now() - ONE_MINUTE_MS);
+    document.cookie = "_ga=1; path=/";
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+
+    expect(hasGaCookie()).toBe(false);
+    expect(controller.bannerOpen.value).toBe(true);
+    expect(gaScripts()).toHaveLength(0);
+  });
+
+  it("loads GA without prompting after a legacy accepted value and rewrites it to granted", async () => {
+    storeChoice("accepted");
     const controller = await loadController();
     controller.initAnalyticsConsent();
 
     expect(controller.bannerOpen.value).toBe(false);
-    expect(gaScript()).not.toBeNull();
+    expect(gaScripts()).toHaveLength(1);
+    expect(storedChoice().choice).toBe("granted");
   });
 
   it("loads nothing and shows no banner or link under a privacy signal", async () => {
-    vi.stubGlobal("navigator", { globalPrivacyControl: true });
+    storeChoice("accepted");
+    vi.stubGlobal(
+      "navigator",
+      stubPrivacySignal({ globalPrivacyControl: true }),
+    );
     const controller = await loadController();
     controller.initAnalyticsConsent();
 
     expect(controller.analyticsAvailable.value).toBe(false);
     expect(controller.bannerOpen.value).toBe(false);
-    expect(gaScript()).toBeNull();
+    expect(gaScripts()).toHaveLength(0);
   });
 
   it("clears leftover GA cookies under a privacy signal", async () => {
     document.cookie = "_ga=1; path=/";
-    expect(document.cookie).toContain("_ga=");
-    vi.stubGlobal("navigator", { doNotTrack: "1" });
+    expect(hasGaCookie()).toBe(true);
+    vi.stubGlobal("navigator", stubPrivacySignal({ doNotTrack: "1" }));
     const controller = await loadController();
     controller.initAnalyticsConsent();
 
-    expect(document.cookie).not.toContain("_ga=");
+    expect(hasGaCookie()).toBe(false);
+  });
+
+  it("clears leftover GA cookies under a privacy signal on builds without a measurement ID", async () => {
+    document.cookie = "_ga=1; path=/";
+    vi.stubGlobal("navigator", stubPrivacySignal({ doNotTrack: "1" }));
+    const controller = await loadController("");
+    controller.initAnalyticsConsent();
+
+    expect(hasGaCookie()).toBe(false);
+    expect(controller.analyticsAvailable.value).toBe(false);
   });
 
   it("does nothing on builds without a measurement ID, even after a stored accept", async () => {
-    localStorage.setItem(
-      CONSENT_STORAGE_KEY,
-      JSON.stringify({ choice: "accepted", expiresAt: Date.now() + 60_000 }),
-    );
-    vi.resetModules();
-    vi.stubEnv("VITE_GA_MEASUREMENT_ID", "");
-    const controller = await import("../../theme/analytics/consent-controller");
+    storeChoice("accepted");
+    const controller = await loadController("");
     controller.initAnalyticsConsent();
 
     expect(controller.analyticsAvailable.value).toBe(false);
     expect(controller.bannerOpen.value).toBe(false);
-    expect(gaScript()).toBeNull();
+    expect(gaScripts()).toHaveLength(0);
+  });
+});
+
+describe("unavailable storage", () => {
+  it("fails closed: prompts, loads nothing, and does not throw on accept", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const controller = await loadController();
+
+    expect(() => controller.initAnalyticsConsent()).not.toThrow();
+    expect(controller.bannerOpen.value).toBe(true);
+    expect(gaScripts()).toHaveLength(0);
+    expect(() => controller.acceptAnalytics()).not.toThrow();
+    expect(gaScripts()).toHaveLength(1);
+    expect(controller.bannerOpen.value).toBe(false);
+
+    controller.declineAnalytics();
+    expect(gaDisabled()).toBe(true);
   });
 });
 
 describe("accept, withdraw, and reopen", () => {
-  it("accept loads GA and closes the banner; decline withdraws it", async () => {
+  it("accept loads GA once and closes the banner; decline withdraws it", async () => {
     const controller = await loadController();
     controller.initAnalyticsConsent();
 
     controller.acceptAnalytics();
-    expect(gaScript()).not.toBeNull();
+    controller.acceptAnalytics();
+    expect(gaScripts()).toHaveLength(1);
     expect(controller.bannerOpen.value).toBe(false);
 
     controller.reopenAnalyticsChoice(null);
     expect(controller.bannerOpen.value).toBe(true);
+    expect(controller.reopenRequests.value).toBe(1);
 
     controller.declineAnalytics();
-    expect(analyticsWindow()[`ga-disable-${MEASUREMENT_ID}`]).toBe(true);
-    expect(JSON.parse(localStorage.getItem(CONSENT_STORAGE_KEY)!).choice).toBe(
-      "declined",
-    );
+    expect(gaDisabled()).toBe(true);
+    expect(storedChoice().choice).toBe("denied");
     expect(controller.bannerOpen.value).toBe(false);
+  });
+
+  it("accepting again after a decline re-enables hits without a second script", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+
+    controller.acceptAnalytics();
+    controller.declineAnalytics();
+    controller.acceptAnalytics();
+
+    expect(gaDisabled()).toBe(false);
+    expect(gaScripts()).toHaveLength(1);
+  });
+
+  it("decline sets the GA disable flag after a grant stored on an earlier visit", async () => {
+    storeChoice("granted");
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+
+    controller.declineAnalytics();
+
+    expect(gaDisabled()).toBe(true);
+  });
+
+  it("decline expires every GA property cookie and leaves other cookies alone", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    document.cookie = "_ga=1; path=/";
+    document.cookie = "_ga_ABC123=2; path=/";
+    document.cookie = "keep=3; path=/";
+
+    controller.declineAnalytics();
+
+    expect(hasGaCookie()).toBe(false);
+    expect(document.cookie).not.toMatch(/_ga_ABC123=[^;]/);
+    expect(document.cookie).toContain("keep=3");
+  });
+
+  it("decline clears GA cookies even when no grant was ever recorded", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    document.cookie = "_ga=1; path=/";
+
+    controller.declineAnalytics();
+
+    expect(hasGaCookie()).toBe(false);
+    expect(storedChoice().choice).toBe("denied");
+  });
+
+  it("remembers and clears the element that reopened the choice", async () => {
+    const controller = await loadController();
+    const trigger = document.createElement("button");
+
+    controller.reopenAnalyticsChoice(trigger);
+    expect(controller.reopenTrigger).toBe(trigger);
+
+    controller.clearReopenTrigger();
+    expect(controller.reopenTrigger).toBeNull();
+  });
+
+  it("accept does nothing on builds without a measurement ID", async () => {
+    const controller = await loadController("");
+    controller.initAnalyticsConsent();
+
+    controller.acceptAnalytics();
+
+    expect(gaScripts()).toHaveLength(0);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 });

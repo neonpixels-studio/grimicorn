@@ -1,5 +1,5 @@
 import type { Theme } from "vitepress";
-import { hasPrivacyOptOut } from "../privacy-opt-out";
+import { hasPrivacySignal } from "@neon-pixels/consent";
 import AppLayout from "./AppLayout.vue";
 import "./fonts.css";
 import "./style.css";
@@ -15,7 +15,11 @@ export default {
   // to catch hydration errors. Visitors sending Global Privacy Control or Do Not
   // Track never fetch the SDK, matching the GA opt-out.
   async enhanceApp({ app }) {
-    if (import.meta.env.SSR || !SENTRY_DSN || hasPrivacyOptOut()) {
+    if (
+      import.meta.env.SSR ||
+      !SENTRY_DSN ||
+      hasPrivacySignal({ navigator, window })
+    ) {
       return;
     }
     // Error reporting must never take the site down with it: a blocked chunk
