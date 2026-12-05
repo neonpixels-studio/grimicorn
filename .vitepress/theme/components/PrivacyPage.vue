@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { MAIN_CONTENT_ID, MANAGE_CHOICE_LABEL } from "../constants";
+import { CONSENT_LIFETIME_DAYS, consentStorageKey } from "@neon-pixels/consent";
 import {
-  CONSENT_LIFETIME_DAYS,
-  CONSENT_STORAGE_KEY,
-} from "../analytics/consent";
-import { analyticsAvailable } from "../analytics/consent-controller";
+  analyticsAvailable,
+  CONSENT_APP_NAME,
+} from "../analytics/consent-controller";
 import ConsentManageLink from "./ConsentManageLink.vue";
 </script>
 
@@ -73,7 +73,7 @@ import ConsentManageLink from "./ConsentManageLink.vue";
           </p>
           <p class="text-fg-muted mt-3 text-sm leading-[1.8]">
             Your choice is stored in this browser (in local storage, under
-            <code>{{ CONSENT_STORAGE_KEY }}</code>) for
+            <code>{{ consentStorageKey(CONSENT_APP_NAME) }}</code>) for
             {{ CONSENT_LIFETIME_DAYS }} days, after which the banner asks again.
             To change it, use the &ldquo;{{ MANAGE_CHOICE_LABEL }}&rdquo; link
             in the footer of the home page<template v-if="analyticsAvailable">

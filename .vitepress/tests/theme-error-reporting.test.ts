@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import type { App } from "vue";
 import type { EnhanceAppContext } from "vitepress";
+import { stubPrivacySignal } from "@neon-pixels/consent/testing";
 
 const initErrorReporting = vi.hoisted(() => vi.fn());
 
@@ -52,7 +53,17 @@ describe("theme enhanceApp error reporting", () => {
 
   it("does nothing when the visitor sends Global Privacy Control", async () => {
     vi.stubEnv("VITE_SENTRY_DSN", DSN);
-    vi.stubGlobal("navigator", { globalPrivacyControl: true });
+    vi.stubGlobal(
+      "navigator",
+      stubPrivacySignal({ globalPrivacyControl: true }),
+    );
+    await enhanceFreshTheme();
+    expect(initErrorReporting).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the visitor sends Do Not Track", async () => {
+    vi.stubEnv("VITE_SENTRY_DSN", DSN);
+    vi.stubGlobal("navigator", stubPrivacySignal({ doNotTrack: "1" }));
     await enhanceFreshTheme();
     expect(initErrorReporting).not.toHaveBeenCalled();
   });

@@ -61,7 +61,7 @@ test("the stored choice survives a reload and declining loads nothing", async ({
     (key) => JSON.parse(localStorage.getItem(key) ?? "null"),
     CONSENT_STORAGE_KEY,
   );
-  expect(stored.choice).toBe("declined");
+  expect(stored.choice).toBe("denied");
   expect(stored.expiresAt).toBeGreaterThan(Date.now());
 
   await page.reload({ waitUntil: "networkidle" });

@@ -15,6 +15,9 @@ export default mergeConfig(
     },
     test: {
       include: [".vitepress/tests/**/*.test.{js,ts}"],
+      // Inlined so vi.resetModules() also resets the package's per-window
+      // "already loaded" state.
+      server: { deps: { inline: ["@neon-pixels/consent"] } },
     },
   }),
 );
