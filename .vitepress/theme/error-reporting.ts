@@ -1,3 +1,10 @@
+import {
+  DENIED_URLS,
+  IGNORED_ERRORS,
+  MAX_SCRUB_LENGTH,
+  allowUrlsFor,
+  scrubEvent,
+} from "@neon-pixels/sentry";
 import { init, type getDefaultIntegrations } from "@sentry/vue";
 import type { App } from "vue";
 
@@ -12,21 +19,13 @@ const SENTRY_ENVIRONMENT = "production";
 // not. Dropped so a visitor who hits no error sends Sentry nothing.
 const SESSION_INTEGRATION_NAME = "BrowserSession";
 
-// Only script URLs from the live site (and local preview) count as first-party.
-// Extension, injected-script and in-app-browser errors come from other origins.
-const ALLOWED_URLS = [
-  /^https:\/\/(www\.)?grimicorn\.dev(\/|$)/,
-  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/,
+const FIRST_PARTY_ORIGINS = [
+  "https://grimicorn.dev",
+  "https://www.grimicorn.dev",
 ];
-const DENIED_URLS = [
-  /^chrome-extension:\/\//,
-  /^moz-extension:\/\//,
-  /^safari-(web-)?extension:\/\//,
-];
-// Known benign browser messages with no actionable cause in site code.
-const IGNORED_ERRORS = [
-  /ResizeObserver loop (limit exceeded|completed with undelivered notifications)/,
-];
+// allowUrlsFor takes exact origins only; local previews of a production build
+// run on arbitrary ports.
+const LOOPBACK_URL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/;
 
 function withoutSessionTracking(integrations: Integration[]) {
   return integrations.filter(
@@ -41,9 +40,14 @@ export function initErrorReporting(app: App, dsn: string) {
     environment: SENTRY_ENVIRONMENT,
     // Errors only: no tracing, session replay or session tracking.
     integrations: withoutSessionTracking,
-    allowUrls: ALLOWED_URLS,
-    denyUrls: DENIED_URLS,
-    ignoreErrors: IGNORED_ERRORS,
+    // Raised so beforeSend sees whole values and never a secret cut in half.
+    maxValueLength: MAX_SCRUB_LENGTH,
+    // Only script URLs from the live site (and local preview) count as
+    // first-party; extension and injected-script errors come from other origins.
+    allowUrls: [...allowUrlsFor(FIRST_PARTY_ORIGINS), LOOPBACK_URL],
+    denyUrls: [...DENIED_URLS],
+    ignoreErrors: [...IGNORED_ERRORS],
+    beforeSend: scrubEvent,
     // v11 defaults collect user info (Sentry infers the visitor's IP from it)
     // and cookies (GA's _ga ids on production), so both are turned off.
     dataCollection: { userInfo: false, cookies: false },
