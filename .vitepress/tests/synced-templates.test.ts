@@ -17,9 +17,11 @@ const repoSpecificSection = (hookPath: string) => {
 };
 
 describe("synced templates from @neon-pixels/scripts", () => {
-  it("runs the drift check in the ci job", () => {
-    expect(readRepoFile(".github/workflows/ci.yml")).toContain(
-      "npx --no-install np-sync-templates --stack vitepress --check",
+  it("runs the drift check as a step of the ci job", () => {
+    const workflow = readRepoFile(".github/workflows/ci.yml");
+    const ciJob = workflow.match(/^ {2}ci:\r?\n([\s\S]*?)(?=^ {2}e2e:)/m)?.[1];
+    expect(ciJob).toMatch(
+      /^\s+run: npx --no-install np-sync-templates --stack vitepress --check$/m,
     );
   });
 
