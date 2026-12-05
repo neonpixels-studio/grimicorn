@@ -23,7 +23,7 @@ vi.mock("@sentry/vue", async (importOriginal) => {
   };
 });
 
-import { captureException, close, flush } from "@sentry/vue";
+import { captureException, close, flush, getClient } from "@sentry/vue";
 import { initErrorReporting } from "@theme/error-reporting";
 
 const DSN = "https://publicKey@o123.ingest.us.sentry.io/456";
@@ -46,5 +46,10 @@ describe("initErrorReporting event scrubbing", () => {
     const payload = sentTransportPayloads.join("");
     expect(payload).toContain("checkout failed with key");
     expect(payload).not.toContain(SECRET);
+  });
+
+  it("runs the real SDK without the session tracking integration", () => {
+    initErrorReporting(createApp({}), DSN);
+    expect(getClient()?.getIntegrationByName("BrowserSession")).toBeUndefined();
   });
 });

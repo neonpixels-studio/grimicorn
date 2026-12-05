@@ -5,7 +5,12 @@ const init = vi.hoisted(() => vi.fn());
 
 vi.mock("@sentry/vue", () => ({ init }));
 
-import { DENIED_URLS, IGNORED_ERRORS, scrubEvent } from "@neon-pixels/sentry";
+import {
+  DENIED_URLS,
+  IGNORED_ERRORS,
+  MAX_SCRUB_LENGTH,
+  scrubEvent,
+} from "@neon-pixels/sentry";
 import { initErrorReporting } from "@theme/error-reporting";
 
 const DSN = "https://publicKey@o123.ingest.us.sentry.io/456";
@@ -90,6 +95,6 @@ describe("initErrorReporting", () => {
   });
 
   it("raises the value length cap so the scrubber sees whole values", () => {
-    expect(initOptions().options.maxValueLength).toBeGreaterThan(1024);
+    expect(initOptions().options.maxValueLength).toBe(MAX_SCRUB_LENGTH);
   });
 });
