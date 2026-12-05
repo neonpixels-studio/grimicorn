@@ -83,7 +83,9 @@ describe("initErrorReporting", () => {
     expect(isAllowed("https://www.grimicorn.dev/assets/app.js")).toBe(true);
     expect(isAllowed("http://localhost:4173/assets/app.js")).toBe(true);
     expect(isAllowed("http://127.0.0.1:4319/assets/app.js")).toBe(true);
+    expect(isAllowed("https://grimicorn.devx/app.js")).toBe(false);
     expect(isAllowed("https://grimicorn.dev.evil.com/app.js")).toBe(false);
+    expect(isAllowed("chrome-extension://abc/content.js")).toBe(false);
     expect(isAllowed("https://cdn.example.com/inject.js")).toBe(false);
   });
 

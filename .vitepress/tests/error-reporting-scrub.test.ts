@@ -23,7 +23,13 @@ vi.mock("@sentry/vue", async (importOriginal) => {
   };
 });
 
-import { captureException, close, flush, getClient } from "@sentry/vue";
+import {
+  captureException,
+  close,
+  flush,
+  getClient,
+  getDefaultIntegrations,
+} from "@sentry/vue";
 import { initErrorReporting } from "@theme/error-reporting";
 
 const DSN = "https://publicKey@o123.ingest.us.sentry.io/456";
@@ -39,8 +45,8 @@ describe("initErrorReporting event scrubbing", () => {
   it("scrubs a secret from an event before it reaches the transport", async () => {
     initErrorReporting(createApp({}), DSN);
     const error = new Error(`checkout failed with key ${SECRET}`);
-    // Test stack frames are file paths, which allowUrls would (rightly) drop.
-    error.stack = undefined;
+    // A first-party frame, so the event passes allowUrls like a real one.
+    error.stack = `Error: ${error.message}\n    at checkout (https://grimicorn.dev/assets/app.abc.js:1:1)`;
     captureException(error);
     await flush(2000);
     const payload = sentTransportPayloads.join("");
@@ -49,6 +55,10 @@ describe("initErrorReporting event scrubbing", () => {
   });
 
   it("runs the real SDK without the session tracking integration", () => {
+    const defaultNames = getDefaultIntegrations({}).map(
+      (integration) => integration.name,
+    );
+    expect(defaultNames).toContain("BrowserSession");
     initErrorReporting(createApp({}), DSN);
     expect(getClient()?.getIntegrationByName("BrowserSession")).toBeUndefined();
   });
