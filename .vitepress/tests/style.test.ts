@@ -574,7 +574,7 @@ describe("colorful button resting contrast", () => {
 
     [GRIMICORN_PAGE_PATH, NOT_FOUND_PATH].forEach((templatePath) => {
       const template = readFileSync(templatePath, "utf8");
-      expect(template).toContain("surface-bg");
+      expect(template).toMatch(/(?:^|[\s"'])surface-bg(?=[\s"'])/);
       expect(template).not.toContain(surfaceHex);
     });
   });

@@ -18,11 +18,11 @@ const V_BIND_STYLE_OBJECT_PATTERN = /(?:^|\s)v-bind\s*=\s*"[^"]*\bstyle\b/;
 const V_SHOW_PATTERN = /(?:^|\s)v-show\b/;
 const TEMPLATE_BLOCK_PATTERN = /<template[\s>][\s\S]*<\/template>/;
 
-function findVueTemplates(directory: string): string[] {
+function findVueFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = join(directory, entry.name);
     if (entry.isDirectory()) {
-      return findVueTemplates(entryPath);
+      return findVueFiles(entryPath);
     }
     return entry.name.endsWith(".vue") ? [entryPath] : [];
   });
@@ -44,10 +44,6 @@ function findViolations(markup: string) {
     violations.push("v-show");
   }
   return violations;
-}
-
-function readRepoFile(absolutePath: string) {
-  return readFileSync(absolutePath, "utf8");
 }
 
 describe("violation detector", () => {
@@ -80,7 +76,7 @@ describe("violation detector", () => {
 });
 
 describe("theme templates", () => {
-  const vueFiles = findVueTemplates(THEME_DIR);
+  const vueFiles = findVueFiles(THEME_DIR);
 
   it("covers the page components, so the scan cannot pass by finding nothing", () => {
     const names = vueFiles.map((file) => basename(file));
@@ -97,7 +93,9 @@ describe("theme templates", () => {
   it.each(vueFiles.map((file) => [relative(PROJECT_ROOT, file), file]))(
     "%s has no style attribute, :style binding, or v-show",
     (_relativePath, file) => {
-      expect(findViolations(extractTemplate(readRepoFile(file)))).toEqual([]);
+      expect(
+        findViolations(extractTemplate(readFileSync(file, "utf8"))),
+      ).toEqual([]);
     },
   );
 });
@@ -105,6 +103,8 @@ describe("theme templates", () => {
 describe("markdown pages", () => {
   // VitePress compiles markdown as a Vue template, so the same rules apply.
   it.each(MARKDOWN_PAGES)("%s has no style attribute or v-show", (page) => {
-    expect(findViolations(readRepoFile(join(PROJECT_ROOT, page)))).toEqual([]);
+    expect(
+      findViolations(readFileSync(join(PROJECT_ROOT, page), "utf8")),
+    ).toEqual([]);
   });
 });

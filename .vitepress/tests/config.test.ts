@@ -913,6 +913,12 @@ describe("color-scheme", () => {
   it("still ships the color-scheme meta on the 404", () => {
     expect(hasMetaTag(notFoundHead, "color-scheme")).toBe(true);
   });
+
+  // With appearance on, vueuse injects a runtime <style> element that no
+  // build-time CSP hash can cover, and the site has no light theme to toggle to.
+  it("turns VitePress appearance off so no runtime color-mode <style> is injected", () => {
+    expect(config.appearance).toBe(false);
+  });
 });
 
 describe("brand background color parsing", () => {
