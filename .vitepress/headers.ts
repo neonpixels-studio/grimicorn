@@ -11,9 +11,9 @@ import { createHash } from "node:crypto";
 const CSP_HASH_ALGORITHM = "sha256";
 const GLOBAL_HEADERS_PATH = "/*";
 const CSP_HEADER_NAME = "Content-Security-Policy";
-const REPORTING_ENDPOINTS_HEADER_NAME = "Reporting-Endpoints";
-// Names the endpoint in both the CSP `report-to` directive and the
-// Reporting-Endpoints header, which must agree for the browser to deliver reports.
+// Names the endpoint in the CSP `report-to` directive. The Reporting-Endpoints
+// header that defines it is written by @neon-pixels/security (see
+// writeReportOnlyHeaders), which uses the same default group name.
 export const CSP_REPORTING_GROUP = "csp-endpoint";
 // Netlify's `_headers` format is a path line followed by indented "Name: value".
 const HEADER_INDENT = "  ";
@@ -105,27 +105,17 @@ export function collectScriptHashes(htmlDocuments: string[]) {
   return [...new Set(hashes)].sort();
 }
 
-// Google Analytics is production-only (see ANALYTICS_ENABLED in config.ts), so its
-// origins are added to the CSP only when analytics ships. Every non-production
-// build then stays strictly first-party rather than advertising origins nothing
-// loads from. The Sentry ingest origin follows the same rule: it is passed only
-// when the build carries a DSN (see sentry-build.ts).
-export function buildContentSecurityPolicy(
-  scriptHashes: string[],
-  includeAnalytics = false,
-  errorReportingOrigin: string | null = null,
-  violationReportEndpoint: string | null = null,
+// The origin lists shared by the enforced policy and the report-only policy
+// that @neon-pixels/security writes, so the two cannot drift. Google Analytics is
+// production-only (see ANALYTICS_ENABLED in config.ts), so its origins are added
+// only when analytics ships. Every non-production build then stays strictly
+// first-party rather than advertising origins nothing loads from. The Sentry
+// ingest origin follows the same rule: it is passed only when the build carries a
+// DSN (see sentry-build.ts).
+function buildSourceLists(
+  includeAnalytics: boolean,
+  errorReportingOrigin: string | null,
 ) {
-  const violationReportDirectives: Array<[string, string[]]> =
-    violationReportEndpoint
-      ? [
-          ["report-uri", [violationReportEndpoint]],
-          ["report-to", [CSP_REPORTING_GROUP]],
-        ]
-      : [];
-  const errorReportingConnectOrigins = errorReportingOrigin
-    ? [errorReportingOrigin]
-    : [];
   const analyticsScriptOrigins = includeAnalytics
     ? [GOOGLE_TAG_MANAGER_ORIGIN]
     : [];
@@ -139,18 +129,61 @@ export function buildContentSecurityPolicy(
         GOOGLE_ANALYTICS_REGION_ORIGIN,
       ]
     : [];
+  const errorReportingConnectOrigins = errorReportingOrigin
+    ? [errorReportingOrigin]
+    : [];
+  return {
+    script: [SELF, ...analyticsScriptOrigins],
+    // Fonts are self-hosted from /public/fonts (see .vitepress/theme/fonts.css), so
+    // style-src and font-src stay first-party-only: no Google Fonts origins.
+    font: [SELF],
+    image: [SELF, DATA_SCHEME, ...analyticsImageOrigins],
+    connect: [
+      SELF,
+      ...analyticsConnectOrigins,
+      ...errorReportingConnectOrigins,
+    ],
+  };
+}
+
+// What the enforced policy allows beyond the base policy of @neon-pixels/security
+// (which already carries 'self' for default, script, style, base-uri and
+// form-action, and 'none' for object-src and frame-ancestors). Passed as the
+// package's `directives`, so the report-only policy has the same sources.
+export function buildReportOnlyDirectives(
+  includeAnalytics = false,
+  errorReportingOrigin: string | null = null,
+): Record<string, string[]> {
+  const sources = buildSourceLists(includeAnalytics, errorReportingOrigin);
+  return {
+    "script-src": sources.script,
+    "font-src": sources.font,
+    "img-src": sources.image,
+    "connect-src": sources.connect,
+  };
+}
+
+export function buildContentSecurityPolicy(
+  scriptHashes: string[],
+  includeAnalytics = false,
+  errorReportingOrigin: string | null = null,
+  violationReportEndpoint: string | null = null,
+) {
+  const violationReportDirectives: Array<[string, string[]]> =
+    violationReportEndpoint
+      ? [
+          ["report-uri", [violationReportEndpoint]],
+          ["report-to", [CSP_REPORTING_GROUP]],
+        ]
+      : [];
+  const sources = buildSourceLists(includeAnalytics, errorReportingOrigin);
   const directives: Array<[string, string[]]> = [
     ["default-src", [SELF]],
-    [SCRIPT_SRC_DIRECTIVE, [SELF, ...analyticsScriptOrigins, ...scriptHashes]],
-    // Fonts are self-hosted from /public/fonts (see .vitepress/theme/fonts.css), so
-    // style-src and font-src stay first-party-only — no Google Fonts origins.
+    [SCRIPT_SRC_DIRECTIVE, [...sources.script, ...scriptHashes]],
     ["style-src", [SELF, UNSAFE_INLINE]],
-    ["font-src", [SELF]],
-    ["img-src", [SELF, DATA_SCHEME, ...analyticsImageOrigins]],
-    [
-      "connect-src",
-      [SELF, ...analyticsConnectOrigins, ...errorReportingConnectOrigins],
-    ],
+    ["font-src", sources.font],
+    ["img-src", sources.image],
+    ["connect-src", sources.connect],
     ["object-src", [NONE]],
     ["base-uri", [SELF]],
     ["frame-ancestors", [NONE]],
@@ -162,14 +195,11 @@ export function buildContentSecurityPolicy(
     .join("; ");
 }
 
-// Browsers that support `report-to` (Chromium) read the endpoint from
-// Reporting-Endpoints; the rest fall back to `report-uri` in the CSP itself.
-export function buildHeadersFile(
-  contentSecurityPolicy: string,
-  violationReportEndpoint: string | null = null,
-) {
-  const reportingEndpointsLine = violationReportEndpoint
-    ? `${HEADER_INDENT}${REPORTING_ENDPOINTS_HEADER_NAME}: ${CSP_REPORTING_GROUP}="${violationReportEndpoint}"\n`
-    : "";
-  return `${GLOBAL_HEADERS_PATH}\n${HEADER_INDENT}${CSP_HEADER_NAME}: ${contentSecurityPolicy}\n${reportingEndpointsLine}`;
+// Browsers that support `report-to` (Chromium) read the endpoint from the
+// Reporting-Endpoints header; the rest fall back to `report-uri` in the CSP
+// itself. That header is not written here: with a report endpoint,
+// @neon-pixels/security writes it next to the report-only policy and refuses to
+// append a second copy.
+export function buildHeadersFile(contentSecurityPolicy: string) {
+  return `${GLOBAL_HEADERS_PATH}\n${HEADER_INDENT}${CSP_HEADER_NAME}: ${contentSecurityPolicy}\n`;
 }

@@ -75,7 +75,7 @@ describe("writeCspHeaders", () => {
     );
   });
 
-  it("writes report-uri, report-to and Reporting-Endpoints when given a report endpoint", () => {
+  it("writes report-uri and report-to but leaves Reporting-Endpoints to the package", () => {
     const dir = makeDistDir();
     const endpoint =
       "https://o0.ingest.us.sentry.io/api/1/security/?sentry_key=abc";
@@ -84,9 +84,7 @@ describe("writeCspHeaders", () => {
     const written = readFileSync(join(dir, HEADERS_FILENAME), "utf8");
     expect(written).toContain(`report-uri ${endpoint}`);
     expect(written).toContain(`report-to ${CSP_REPORTING_GROUP}`);
-    expect(written).toContain(
-      `Reporting-Endpoints: ${CSP_REPORTING_GROUP}="${endpoint}"`,
-    );
+    expect(written).not.toContain("Reporting-Endpoints");
   });
 
   it("writes no reporting directives or header without a report endpoint", () => {

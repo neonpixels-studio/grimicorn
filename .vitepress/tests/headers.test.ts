@@ -253,11 +253,18 @@ describe("buildHeadersFile", () => {
     expect(file).toBe("/*\n  Content-Security-Policy: default-src 'self'\n");
   });
 
-  it("adds a Reporting-Endpoints header for the same group when given an endpoint", () => {
-    const file = buildHeadersFile("default-src 'self'", reportEndpoint);
-    expect(file).toBe(
-      `/*\n  Content-Security-Policy: default-src 'self'\n  Reporting-Endpoints: ${CSP_REPORTING_GROUP}="${reportEndpoint}"\n`,
+  it("never writes Reporting-Endpoints itself, even with a report endpoint in the policy", () => {
+    const file = buildHeadersFile(
+      buildContentSecurityPolicy(
+        ["'sha256-abc='"],
+        false,
+        null,
+        reportEndpoint,
+      ),
     );
+    expect(file).not.toContain("Reporting-Endpoints");
+    expect(file).toContain(`report-uri ${reportEndpoint}`);
+    expect(file).toContain(`report-to ${CSP_REPORTING_GROUP}`);
   });
 
   it("omits Reporting-Endpoints without an endpoint", () => {
