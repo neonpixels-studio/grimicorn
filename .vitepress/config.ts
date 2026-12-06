@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { OG_WIDTH, OG_HEIGHT, OG_IMAGE_FILENAME } from "../og-banner-spec.mjs";
 import { HERO_AVIF_HREF } from "../hero-image-spec.mjs";
 import { GITHUB_PROFILE_URL, PRIVACY_PAGE_PATH } from "./theme/constants";
-import { writeCspHeaders, writeReportOnlyHeaders } from "./write-headers";
+import { writeSecurityHeaders } from "./write-headers";
 import { withAssetCacheBust } from "./asset-cache-bust";
 import { assertBuildOutputHasNoDisallowedOrigins } from "./scan-origins";
 import { assertBuildOutputHasNoSourceMaps } from "./scan-source-maps";
@@ -436,13 +436,7 @@ export default defineConfig({
     },
   },
   async buildEnd(siteConfig: SiteConfig) {
-    writeCspHeaders(
-      siteConfig.outDir,
-      ANALYTICS_ENABLED,
-      SENTRY_INGEST_ORIGIN,
-      CSP_VIOLATION_REPORT_ENDPOINT,
-    );
-    await writeReportOnlyHeaders(
+    await writeSecurityHeaders(
       siteConfig.outDir,
       ANALYTICS_ENABLED,
       SENTRY_INGEST_ORIGIN,

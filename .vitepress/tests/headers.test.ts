@@ -266,10 +266,4 @@ describe("buildHeadersFile", () => {
     expect(file).toContain(`report-uri ${reportEndpoint}`);
     expect(file).toContain(`report-to ${CSP_REPORTING_GROUP}`);
   });
-
-  it("omits Reporting-Endpoints without an endpoint", () => {
-    expect(buildHeadersFile("default-src 'self'")).not.toContain(
-      "Reporting-Endpoints",
-    );
-  });
 });

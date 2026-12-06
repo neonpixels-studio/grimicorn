@@ -13,7 +13,8 @@ const GLOBAL_HEADERS_PATH = "/*";
 const CSP_HEADER_NAME = "Content-Security-Policy";
 // Names the endpoint in the CSP `report-to` directive. The Reporting-Endpoints
 // header that defines it is written by @neon-pixels/security (see
-// writeReportOnlyHeaders), which uses the same default group name.
+// writeReportOnlyHeaders), which does not take a group name and uses the same
+// default; report-only-headers.test.ts fails if the two ever differ.
 export const CSP_REPORTING_GROUP = "csp-endpoint";
 // Netlify's `_headers` format is a path line followed by indented "Name: value".
 const HEADER_INDENT = "  ";

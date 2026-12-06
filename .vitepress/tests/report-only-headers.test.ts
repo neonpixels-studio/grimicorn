@@ -11,8 +11,9 @@ import { join } from "node:path";
 
 import {
   REPORT_ONLY_SKIPPED_MESSAGE,
+  reportOnlyWrittenMessage,
   writeCspHeaders,
-  writeReportOnlyHeaders,
+  writeSecurityHeaders,
 } from "../write-headers";
 import { CSP_REPORTING_GROUP } from "../headers";
 
@@ -67,9 +68,8 @@ async function buildSite(
   endpoint: string | null,
   includeAnalytics = true,
 ) {
-  writeCspHeaders(dir, includeAnalytics, INGEST_ORIGIN, endpoint);
   const log = vi.fn();
-  await writeReportOnlyHeaders(
+  await writeSecurityHeaders(
     dir,
     includeAnalytics,
     INGEST_ORIGIN,
@@ -95,6 +95,17 @@ describe("writeReportOnlyHeaders with a report endpoint", () => {
     expect(headerValues(lines, REPORTING_ENDPOINTS_HEADER)).toEqual([
       `${CSP_REPORTING_GROUP}="${REPORT_ENDPOINT}"`,
     ]);
+  });
+
+  it("keeps every header under the single /* block, indented", async () => {
+    const dir = makeFixtureSite();
+    await buildSite(dir, REPORT_ENDPOINT);
+    const rawLines = readFileSync(join(dir, HEADERS_FILENAME), "utf8")
+      .split("\n")
+      .filter((line) => line.trim() !== "");
+    const pathLines = rawLines.filter((line) => !line.startsWith("  "));
+    expect(rawLines[0]).toBe("/*");
+    expect(pathLines.every((line) => line === "/*")).toBe(true);
   });
 
   it("leaves the enforced policy exactly as writeCspHeaders wrote it", async () => {
@@ -182,9 +193,7 @@ describe("writeReportOnlyHeaders with a report endpoint", () => {
   it("reports zero files when the site has no unhashable markup", async () => {
     const dir = makeFixtureSite();
     const log = await buildSite(dir, REPORT_ENDPOINT);
-    expect(log).toHaveBeenCalledWith(
-      "[csp] report-only policy written; 0 file(s) with inline markup a hash cannot cover",
-    );
+    expect(log).toHaveBeenCalledWith(reportOnlyWrittenMessage(0));
   });
 });
 
