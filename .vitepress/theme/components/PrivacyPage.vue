@@ -12,15 +12,7 @@ import ConsentManageLink from "./ConsentManageLink.vue";
   <div class="bg-bg text-fg relative min-h-screen overflow-hidden font-mono">
     <!-- ambient glow -->
     <div
-      class="pointer-events-none absolute top-[-200px] right-[-160px] h-[680px] w-[680px] blur-[24px]"
-      style="
-        background: radial-gradient(
-          circle,
-          rgba(168, 85, 247, 0.2),
-          rgba(34, 211, 238, 0.09) 45%,
-          transparent 70%
-        );
-      "
+      class="ambient-glow pointer-events-none absolute top-[-200px] right-[-160px] h-[680px] w-[680px] blur-[24px]"
     />
 
     <div class="relative mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-10">

@@ -96,12 +96,6 @@ describe("brand background token", () => {
 
 describe("brand rainbow gradient token", () => {
   const strippedCss = stripWhitespace(readStyleCss());
-  const strippedGrimicornPage = stripWhitespace(
-    readFileSync(GRIMICORN_PAGE_PATH, "utf8"),
-  );
-  const strippedNotFound = stripWhitespace(
-    readFileSync(NOT_FOUND_PATH, "utf8"),
-  );
 
   it("defines both rainbow tokens with their gradient literals in style.css", () => {
     expect(strippedCss).toContain(`${RAINBOW_TOKEN}:${RAINBOW_LOOP_LITERAL}`);
@@ -123,12 +117,23 @@ describe("brand rainbow gradient token", () => {
     expect(block).not.toContain(RAINBOW_LOOP_LITERAL);
   });
 
-  it("paints the templates from the tokens with no inline gradient literal left", () => {
-    [strippedGrimicornPage, strippedNotFound].forEach((template) => {
-      expect(template).toContain(`var(${RAINBOW_TOKEN})`);
-      expect(template).toContain(`var(${RAINBOW_CTA_TOKEN})`);
-      expect(template).not.toContain(RAINBOW_LOOP_LITERAL);
-      expect(template).not.toContain(RAINBOW_CTA_LITERAL);
+  it("paints the templates from the tokens via style.css classes, with no gradient literal left", () => {
+    expect(strippedCss).toMatch(
+      new RegExp(`\\.bg-rainbow\\{background-image:var\\(${RAINBOW_TOKEN}\\)`),
+    );
+    expect(strippedCss).toMatch(
+      new RegExp(
+        `\\.bg-rainbow-cta\\{background-image:var\\(${RAINBOW_CTA_TOKEN}\\)`,
+      ),
+    );
+    [GRIMICORN_PAGE_PATH, NOT_FOUND_PATH].forEach((templatePath) => {
+      const template = readFileSync(templatePath, "utf8");
+      const strippedTemplate = stripWhitespace(template);
+      // Whole class tokens: "bg-rainbow" alone also matches inside "bg-rainbow-cta".
+      expect(template).toMatch(/(?:^|[\s"'])bg-rainbow(?=[\s"'])/);
+      expect(template).toMatch(/(?:^|[\s"'])bg-rainbow-cta(?=[\s"'])/);
+      expect(strippedTemplate).not.toContain(RAINBOW_LOOP_LITERAL);
+      expect(strippedTemplate).not.toContain(RAINBOW_CTA_LITERAL);
     });
   });
 });
@@ -555,17 +560,23 @@ describe("colorful button resting contrast", () => {
 
   // Mirrors the "brand background token" describe's single-source-of-truth
   // guard (:60-83) for the surface token this diff introduces: the literal
-  // must live in exactly one place, and its one consumer (the terminal card
-  // in GrimicornPage.vue) must reference it via var(), not repeat the hex
-  // value — otherwise the card can regress to a hardcoded literal and only a
+  // must live in exactly one place, and its consumers (the .surface-bg rule
+  // that the GrimicornPage.vue and NotFound.vue cards use) must reference it via
+  // var(), not repeat the hex value — otherwise the card can regress to a hardcoded literal and only a
   // snapshot (routinely regenerated with `-u`) would notice.
   it("keeps --color-surface's literal in exactly one place and consumed via var()", () => {
     const surfaceHex = readColorTokenHex("--color-surface");
     expect(countOccurrences(css, surfaceHex)).toBe(1);
 
-    const grimicornPage = readFileSync(GRIMICORN_PAGE_PATH, "utf8");
-    expect(grimicornPage).toContain("var(--color-surface)");
-    expect(grimicornPage).not.toContain(surfaceHex);
+    expect(stripWhitespace(css)).toContain(
+      ".surface-bg{background:var(--color-surface);}",
+    );
+
+    [GRIMICORN_PAGE_PATH, NOT_FOUND_PATH].forEach((templatePath) => {
+      const template = readFileSync(templatePath, "utf8");
+      expect(template).toMatch(/(?:^|[\s"'])surface-bg(?=[\s"'])/);
+      expect(template).not.toContain(surfaceHex);
+    });
   });
 });
 

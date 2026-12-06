@@ -112,7 +112,7 @@ These are the contracts a naive change can silently break. Each is enforced by c
 
 ### 1. The CSP is generated per build into `_headers`, not `netlify.toml`
 
-VitePress emits inline bootstrap scripts (dark-mode / macOS detection, `__VP_SITE_DATA__`) whose contents change per build. To let `script-src` drop `'unsafe-inline'`, the CSP must carry a `'sha256-...'` hash of each of those scripts, which a static config cannot express.
+VitePress emits inline bootstrap scripts (macOS detection, `__VP_SITE_DATA__`; the dark-mode script is gone because `appearance` is `false`) whose contents change per build. To let `script-src` drop `'unsafe-inline'`, the CSP must carry a `'sha256-...'` hash of each of those scripts, which a static config cannot express.
 
 So the CSP is built at build time: `buildEnd` in `.vitepress/config.ts` calls `writeCspHeaders` (`.vitepress/write-headers.ts`), which reads every rendered `.html` file, hashes each executable inline script (`.vitepress/headers.ts`), and writes the policy into the generated `.vitepress/dist/_headers` file. `headers.ts` is filesystem-free and unit-tested against fixture HTML.
 
