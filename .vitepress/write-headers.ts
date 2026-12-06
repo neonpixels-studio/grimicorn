@@ -76,7 +76,9 @@ export function reportOnlyWrittenMessage(unhashableCount: number) {
 // Content-Security-Policy-Report-Only, so real traffic can show what the build
 // cannot see before the policy is enforced. The package also writes the one
 // Reporting-Endpoints header. Inline markup no hash can cover is listed, never
-// fatal: a failure here would only surface on the weekly production build.
+// fatal: a failure here would only surface on the weekly production build. A
+// refused report endpoint does throw, so the enforced `report-to` never ships
+// without its Reporting-Endpoints group.
 async function writeReportOnlyHeaders(
   outDir: string,
   includeAnalytics = false,

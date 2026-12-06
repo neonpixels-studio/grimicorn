@@ -97,14 +97,14 @@ describe("writeSecurityHeaders with a report endpoint", () => {
     ]);
   });
 
-  it("keeps every header under the single /* block, indented", async () => {
+  it("writes exactly two /* blocks (enforced, then report-only) with every header indented", async () => {
     const dir = makeFixtureSite();
     await buildSite(dir, REPORT_ENDPOINT);
     const rawLines = readFileSync(join(dir, HEADERS_FILENAME), "utf8")
       .split("\n")
       .filter((line) => line.trim() !== "");
     const pathLines = rawLines.filter((line) => !line.startsWith("  "));
-    expect(pathLines).toEqual(["/*"]);
+    expect(pathLines).toEqual(["/*", "/*"]);
     expect(rawLines[0]).toBe("/*");
   });
 
