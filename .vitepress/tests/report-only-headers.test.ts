@@ -85,7 +85,7 @@ afterEach(() => {
   }
 });
 
-describe("writeReportOnlyHeaders with a report endpoint", () => {
+describe("writeSecurityHeaders with a report endpoint", () => {
   it("writes one enforced policy, one report-only policy and one Reporting-Endpoints line", async () => {
     const dir = makeFixtureSite();
     await buildSite(dir, REPORT_ENDPOINT);
@@ -104,8 +104,8 @@ describe("writeReportOnlyHeaders with a report endpoint", () => {
       .split("\n")
       .filter((line) => line.trim() !== "");
     const pathLines = rawLines.filter((line) => !line.startsWith("  "));
+    expect(pathLines).toEqual(["/*"]);
     expect(rawLines[0]).toBe("/*");
-    expect(pathLines.every((line) => line === "/*")).toBe(true);
   });
 
   it("leaves the enforced policy exactly as writeCspHeaders wrote it", async () => {
@@ -197,7 +197,22 @@ describe("writeReportOnlyHeaders with a report endpoint", () => {
   });
 });
 
-describe("writeReportOnlyHeaders without a report endpoint", () => {
+describe("writeSecurityHeaders failure path", () => {
+  it("fails the build when the package refuses the report endpoint, instead of shipping a dangling report-to", async () => {
+    const dir = makeFixtureSite();
+    await expect(
+      writeSecurityHeaders(
+        dir,
+        false,
+        null,
+        "http://collector.example.test/report",
+        vi.fn(),
+      ),
+    ).rejects.toThrow(/reportEndpoint/);
+  });
+});
+
+describe("writeSecurityHeaders without a report endpoint", () => {
   it("writes no report-only policy and logs why", async () => {
     const dir = makeFixtureSite();
     const log = await buildSite(dir, null);
