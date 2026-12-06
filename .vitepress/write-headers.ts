@@ -1,8 +1,11 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { writeHeadersFile } from "@neon-pixels/security/netlify";
+
 import {
   buildContentSecurityPolicy,
+  buildReportOnlyDirectives,
   buildHeadersFile,
   collectScriptHashes,
 } from "./headers";
@@ -58,7 +61,72 @@ export function writeCspHeaders(
         errorReportingOrigin,
         violationReportEndpoint,
       ),
-      violationReportEndpoint,
     ),
+  );
+}
+
+export const REPORT_ONLY_SKIPPED_MESSAGE =
+  "[csp] report-only policy not written: it is written only on builds that carry the Sentry DSN (production)";
+
+export function reportOnlyWrittenMessage(unhashableCount: number) {
+  return `[csp] report-only policy written; ${unhashableCount} file(s) with inline markup a hash cannot cover`;
+}
+
+// Publishes the hashed script and style policy next to the enforced one as
+// Content-Security-Policy-Report-Only, so real traffic can show what the build
+// cannot see before the policy is enforced. The package also writes the one
+// Reporting-Endpoints header. Inline markup no hash can cover is listed, never
+// fatal: a failure here would only surface on the weekly production build. A
+// refused report endpoint does throw, so the enforced `report-to` never ships
+// without its Reporting-Endpoints group.
+async function writeReportOnlyHeaders(
+  outDir: string,
+  includeAnalytics = false,
+  errorReportingOrigin: string | null = null,
+  violationReportEndpoint: string | null = null,
+  log: (message: string) => void = console.log,
+) {
+  if (!violationReportEndpoint) {
+    log(REPORT_ONLY_SKIPPED_MESSAGE);
+    return null;
+  }
+  const result = await writeHeadersFile(outDir, {
+    reportOnly: true,
+    append: true,
+    reportEndpoint: violationReportEndpoint,
+    directives: buildReportOnlyDirectives(
+      includeAnalytics,
+      errorReportingOrigin,
+    ),
+  });
+  log(reportOnlyWrittenMessage(result.unhashable.length));
+  for (const { file, attributes } of result.unhashable) {
+    log(`[csp] unhashable ${file}: ${attributes.join(", ")}`);
+  }
+  return result;
+}
+
+// The one entry point for buildEnd. The enforced policy's `report-to` names a
+// group that only the Reporting-Endpoints header from the report-only step
+// defines, so the two always run together, in this order.
+export async function writeSecurityHeaders(
+  outDir: string,
+  includeAnalytics = false,
+  errorReportingOrigin: string | null = null,
+  violationReportEndpoint: string | null = null,
+  log: (message: string) => void = console.log,
+) {
+  writeCspHeaders(
+    outDir,
+    includeAnalytics,
+    errorReportingOrigin,
+    violationReportEndpoint,
+  );
+  return writeReportOnlyHeaders(
+    outDir,
+    includeAnalytics,
+    errorReportingOrigin,
+    violationReportEndpoint,
+    log,
   );
 }
