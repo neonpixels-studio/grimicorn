@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   lighthouse:
-    uses: neonpixels-studio/packages/.github/workflows/lighthouse.yml@815daec8c6f0706b32dd4f56506ab0f12ec510ed # 2026-12-03 main
+    uses: neonpixels-studio/packages/.github/workflows/lighthouse.yml@18b615e366c996d04b3f23830e75bdc638ac254b # 2026-12-03 main
     permissions:
       contents: read
       issues: write
