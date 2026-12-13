@@ -18,11 +18,16 @@ const ORIGIN = `http://127.0.0.1:${SERVER_PORT}`;
 // static server maps a miss to a status code.
 const HOME_URL = `${ORIGIN}/`;
 const NOT_FOUND_URL = `${ORIGIN}/404.html`;
+// Extensionless, as in production: serve-dist.mjs resolves /privacy to privacy.html
+// (cleanUrls). A miss falls back to the noindex 404 page, which the SEO gate below
+// rejects, so keep that gate.
+const PRIVACY_URL = `${ORIGIN}/privacy`;
 
 // assertMatrix matchingUrlPattern values are regexes tested against the audited URL.
 const ORIGIN_PATTERN = ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const HOME_PATTERN = `^${ORIGIN_PATTERN}/$`;
 const NOT_FOUND_PATTERN = `^${ORIGIN_PATTERN}/404\\.html$`;
+const PRIVACY_PATTERN = `^${ORIGIN_PATTERN}/privacy$`;
 
 // Homepage gates, values unchanged. The performance and size budgets below are tuned
 // to the homepage's hero and deliberately do not apply to the 404.
@@ -101,10 +106,18 @@ const NOT_FOUND_ASSERTIONS = {
   ),
 };
 
+// /privacy is indexable with its own layout, so it gets the category gates only. The
+// homepage performance and size budgets are tuned to the hero and do not apply.
+const PRIVACY_ASSERTIONS = {
+  "categories:accessibility": CATEGORY_GATE,
+  "categories:seo": CATEGORY_GATE,
+  "categories:best-practices": CATEGORY_GATE,
+};
+
 module.exports = {
   ci: {
     collect: {
-      url: [HOME_URL, NOT_FOUND_URL],
+      url: [HOME_URL, NOT_FOUND_URL, PRIVACY_URL],
       startServerCommand: `node .vitepress/e2e/serve-dist.mjs ${SERVER_PORT}`,
       startServerReadyPattern: "Serving",
       startServerReadyTimeout: 30000,
@@ -119,6 +132,10 @@ module.exports = {
         {
           matchingUrlPattern: NOT_FOUND_PATTERN,
           assertions: NOT_FOUND_ASSERTIONS,
+        },
+        {
+          matchingUrlPattern: PRIVACY_PATTERN,
+          assertions: PRIVACY_ASSERTIONS,
         },
       ],
     },
