@@ -40,6 +40,33 @@ function stripComments(source: string) {
   return source.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
+// Scans forward from an opening `{` counting nested braces, rather than
+// anchoring on a bare `\n}`. A plain "next unindented close-brace" match
+// would silently start truncating (or mismatching) the block the moment a
+// formatter change re-indents it, or a second rule is added inside it —
+// this ties correctness to actual brace nesting instead of source
+// formatting. Fails loudly on unbalanced braces (depth never returning to
+// 0) instead of silently returning a block truncated by one character,
+// which would otherwise surface as a confusing declaration mismatch
+// somewhere else instead of naming the actual parse failure.
+function extractBracedBlock(source: string, openBraceIndex: number) {
+  let depth = 1;
+  let index = openBraceIndex + 1;
+  while (depth > 0 && index < source.length) {
+    if (source[index] === "{") {
+      depth += 1;
+    } else if (source[index] === "}") {
+      depth -= 1;
+    }
+    index += 1;
+  }
+  expect(depth, "unbalanced braces while scanning style.css").toBe(0);
+  return {
+    content: source.slice(openBraceIndex + 1, index - 1),
+    endIndex: index,
+  };
+}
+
 function countOccurrences(haystack: string, needle: string) {
   return haystack.split(needle).length - 1;
 }
@@ -308,28 +335,17 @@ describe("rave toast transition", () => {
   const REDUCED_MOTION_OPEN =
     /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{/g;
 
-  function extractBlockBody(source: string, openBraceIndex: number) {
-    let depth = 0;
-    for (let index = openBraceIndex; index < source.length; index += 1) {
-      depth += source[index] === "{" ? 1 : 0;
-      depth -= source[index] === "}" ? 1 : 0;
-      if (depth === 0) {
-        return source.slice(openBraceIndex + 1, index);
-      }
-    }
-    return source.slice(openBraceIndex + 1);
+  function readRaveRule(open: RegExpMatchArray) {
+    const openBraceIndex = open.index! + open[0].length - 1;
+    const { content } = extractBracedBlock(cssWithoutComments, openBraceIndex);
+    const rule = content.match(/\.rave-toast\s*\{([^}]*)\}/);
+    return { declarations: rule?.[1], mediaIndex: open.index! };
   }
 
   function findReducedMotionRaveRule() {
-    for (const open of cssWithoutComments.matchAll(REDUCED_MOTION_OPEN)) {
-      const openBraceIndex = open.index! + open[0].length - 1;
-      const body = extractBlockBody(cssWithoutComments, openBraceIndex);
-      const rule = body.match(/\.rave-toast\s*\{([^}]*)\}/);
-      if (rule) {
-        return { declarations: rule[1], mediaIndex: open.index! };
-      }
-    }
-    return null;
+    return [...cssWithoutComments.matchAll(REDUCED_MOTION_OPEN)]
+      .map(readRaveRule)
+      .find((rule) => rule.declarations !== undefined);
   }
 
   it("transitions translate and opacity, not transform", () => {
@@ -347,10 +363,17 @@ describe("rave toast transition", () => {
     expect(
       guard,
       ".rave-toast guard not inside a reduced-motion block",
-    ).not.toBeNull();
-    const declarations = stripWhitespace(guard!.declarations);
+    ).toBeDefined();
+    const declarations = stripWhitespace(guard!.declarations!);
     expect(declarations).toContain("transition:opacity0.35sease;");
     expect(declarations).toContain("translate:-50%0;");
+    const beforeGuard = cssWithoutComments.slice(0, guard!.mediaIndex);
+    const openBraceDepth =
+      countOccurrences(beforeGuard, "{") - countOccurrences(beforeGuard, "}");
+    expect(
+      openBraceDepth,
+      "rave-toast guard sits inside a nested at-rule (e.g. @layer), which would let Tailwind's utilities win",
+    ).toBe(0);
     const baseRule = cssWithoutComments.match(BASE_RULE_PATTERN)!;
     expect(
       guard!.mediaIndex,
@@ -660,33 +683,6 @@ describe("forced-colors gradient-text fallback", () => {
 
   const FORCED_COLORS_HEADER_PATTERN =
     /@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{/g;
-
-  // Scans forward from an opening `{` counting nested braces, rather than
-  // anchoring on a bare `\n}`. A plain "next unindented close-brace" match
-  // would silently start truncating (or mismatching) the block the moment a
-  // formatter change re-indents it, or a second rule is added inside it —
-  // this ties correctness to actual brace nesting instead of source
-  // formatting. Fails loudly on unbalanced braces (depth never returning to
-  // 0) instead of silently returning a block truncated by one character,
-  // which would otherwise surface as a confusing declaration mismatch
-  // somewhere else instead of naming the actual parse failure.
-  function extractBracedBlock(source: string, openBraceIndex: number) {
-    let depth = 1;
-    let index = openBraceIndex + 1;
-    while (depth > 0 && index < source.length) {
-      if (source[index] === "{") {
-        depth += 1;
-      } else if (source[index] === "}") {
-        depth -= 1;
-      }
-      index += 1;
-    }
-    expect(depth, "unbalanced braces while scanning style.css").toBe(0);
-    return {
-      content: source.slice(openBraceIndex + 1, index - 1),
-      endIndex: index,
-    };
-  }
 
   // Splits a block's content into its top-level rules by repeatedly finding
   // the next `{` and scanning its matching `}` — robust to however many
