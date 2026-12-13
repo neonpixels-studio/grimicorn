@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   mkdirSync,
@@ -13,6 +14,7 @@ import { assertInlineScriptHashesFound, buildCspDirectives } from "../headers";
 
 const HEADERS_FILENAME = "_headers";
 const INLINE_SCRIPT = "console.log(1)";
+const NESTED_INLINE_SCRIPT = "console.log(2)";
 const INLINE_STYLE = "body{margin:0}";
 const INGEST_ORIGIN = "https://o0.ingest.us.sentry.io";
 const DSN = "https://publickey@o0.ingest.us.sentry.io/1";
@@ -44,7 +46,20 @@ function makeFixtureSite() {
     join(dir, "index.html"),
     `<style>${INLINE_STYLE}</style><script>${INLINE_SCRIPT}</script>`,
   );
+  writeFileSync(
+    join(dir, "guide", "page.html"),
+    `<script>${NESTED_INLINE_SCRIPT}</script>`,
+  );
   return dir;
+}
+
+function cspHash(content: string) {
+  const digest = createHash("sha256").update(content, "utf8").digest("base64");
+  return `'sha256-${digest}'`;
+}
+
+function hashesOf(sources: string[] | undefined) {
+  return (sources ?? []).filter((source) => source.startsWith("'sha256-"));
 }
 
 function readHeaderLines(dir: string) {
@@ -122,30 +137,25 @@ describe("buildEnd on a build with the Sentry DSN", () => {
     expect(pathLines).toEqual(["/*"]);
   });
 
-  it("carries hashes for scripts and no unsafe-inline or unsafe-eval", async () => {
+  it("carries the exact hash of every inline script, including pages in subdirectories, and no unsafe-inline or unsafe-eval", async () => {
     const lines = await buildProductionSite();
     const policy = headerValues(lines, CSP_HEADER)[0];
     const sources = parsePolicy(policy);
     expect(sources.get("script-src")).toContain("'self'");
-    expect(
-      sources
-        .get("script-src")
-        ?.some((source) => source.startsWith("'sha256-")),
-    ).toBe(true);
+    expect(hashesOf(sources.get("script-src")).sort()).toEqual(
+      [cspHash(INLINE_SCRIPT), cspHash(NESTED_INLINE_SCRIPT)].sort(),
+    );
     expect(policy).not.toContain(UNSAFE_INLINE);
     expect(policy).not.toContain(UNSAFE_EVAL);
   });
 
   it("hashes inline style elements instead of allowing unsafe-inline", async () => {
-    const dir = makeFixtureSite();
-    await runBuildEnd(dir, PRODUCTION_BUILD);
-    const styleSources = parsePolicy(
-      headerValues(readHeaderLines(dir), CSP_HEADER)[0],
-    ).get("style-src");
-    expect(styleSources).toContain("'self'");
-    expect(styleSources?.some((source) => source.startsWith("'sha256-"))).toBe(
-      true,
+    const lines = await buildProductionSite();
+    const styleSources = parsePolicy(headerValues(lines, CSP_HEADER)[0]).get(
+      "style-src",
     );
+    expect(styleSources).toContain("'self'");
+    expect(hashesOf(styleSources)).toEqual([cspHash(INLINE_STYLE)]);
   });
 
   it("reports to the same Sentry endpoint and environment, with one Reporting-Endpoints line", async () => {
@@ -153,7 +163,6 @@ describe("buildEnd on a build with the Sentry DSN", () => {
     const sources = parsePolicy(headerValues(lines, CSP_HEADER)[0]);
     expect(sources.get("report-uri")).toEqual([REPORT_ENDPOINT]);
     expect(sources.get("report-to")).toEqual([REPORTING_GROUP]);
-    expect(REPORT_ENDPOINT).toContain("sentry_environment=production");
     expect(headerValues(lines, REPORTING_ENDPOINTS_HEADER)).toEqual([
       `${REPORTING_GROUP}="${REPORT_ENDPOINT}"`,
     ]);
@@ -252,6 +261,7 @@ describe("buildEnd failure paths", () => {
   it("fails the build when the page has no inline script to hash", async () => {
     const dir = makeFixtureSite();
     writeFileSync(join(dir, "index.html"), "<p>no scripts</p>");
+    writeFileSync(join(dir, "guide", "page.html"), "<p>no scripts</p>");
     await expect(runBuildEnd(dir, PLAIN_BUILD)).rejects.toThrow(
       /No inline script hashes/,
     );

@@ -6,6 +6,8 @@ import { test, expect, type Page } from "@playwright/test";
 // Requests to Google are fulfilled with an empty script, never sent for real.
 
 const GTAG_URL_PATTERN = "**/www.googletagmanager.com/**";
+// Mirrors RAVE_FILTER_PATTERN in interactive-smoke.spec.ts: the rendered rave effect.
+const RAVE_FILTER_PATTERN = /saturate\(1\.7\) contrast\(1\.08\)/;
 const MISSING_PATH = "/this-page-does-not-exist";
 const VIOLATION_BINDING = "recordSecurityPolicyViolation";
 const KONAMI_SEQUENCE = [
@@ -37,6 +39,21 @@ async function collectViolations(page: Page) {
   return violations;
 }
 
+// Fires one known violation after the flow under test. Reports are queued and
+// delivered in order, so once the sentinel arrives everything before it has been
+// recorded: "only the sentinel" proves the flow was clean, and the sentinel arriving
+// proves the collector works (an empty list on its own would also pass if it broke).
+async function expectOnlySentinelViolation(page: Page, violations: string[]) {
+  await page.evaluate(() => {
+    const script = document.createElement("script");
+    script.textContent = "window.sentinel = true";
+    document.head.appendChild(script);
+  });
+  await expect.poll(() => violations.length).toBeGreaterThan(0);
+  expect(violations).toHaveLength(1);
+  expect(violations[0]).toContain("script-src");
+}
+
 async function pressKonamiSequence(page: Page) {
   for (const key of KONAMI_SEQUENCE) {
     await page.keyboard.press(key);
@@ -64,7 +81,6 @@ test("no policy violation on the home page, after accepting analytics or trigger
   await banner.getByRole("button", { name: "accept" }).click();
   await gtagRequested;
   await expect(banner).toBeHidden();
-  await page.waitForLoadState("networkidle");
 
   // The Konami sequence is keyboard-only, so touch projects skip that step.
   if (!isMobile) {
@@ -72,33 +88,28 @@ test("no policy violation on the home page, after accepting analytics or trigger
     await expect(
       page.getByRole("button", { name: "colorful" }),
     ).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(() =>
+        page
+          .locator("div.min-h-screen")
+          .evaluate((element) => getComputedStyle(element).filter),
+      )
+      .toMatch(RAVE_FILTER_PATTERN);
   }
 
-  expect(violations).toEqual([]);
-});
-
-test("the collector sees a violation when one happens", async ({ page }) => {
-  const violations = await collectViolations(page);
-  await page.goto("/privacy", { waitUntil: "networkidle" });
-  await page.evaluate(() => {
-    const script = document.createElement("script");
-    script.textContent = "window.injected = true";
-    document.head.appendChild(script);
-  });
-  await expect.poll(() => violations).toHaveLength(1);
-  expect(violations[0]).toContain("script-src");
+  await expectOnlySentinelViolation(page, violations);
 });
 
 test("no policy violation on the privacy page", async ({ page }) => {
   const violations = await collectViolations(page);
   await page.goto("/privacy", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(violations).toEqual([]);
+  await expectOnlySentinelViolation(page, violations);
 });
 
 test("no policy violation on a missing path", async ({ page }) => {
   const violations = await collectViolations(page);
   const response = await page.goto(MISSING_PATH, { waitUntil: "networkidle" });
   expect(response?.status()).toBe(404);
-  expect(violations).toEqual([]);
+  await expectOnlySentinelViolation(page, violations);
 });
