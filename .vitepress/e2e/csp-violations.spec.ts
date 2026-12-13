@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { KONAMI_SEQUENCE } from "../theme/konami";
 
 // The site is served under the enforced, hashed policy, so any blocked script,
 // style, image, or connection fires a `securitypolicyviolation` event. Console
@@ -13,18 +14,6 @@ const SENTINEL_HOST = "csp-sentinel.invalid";
 const SENTINEL_URL = `https://${SENTINEL_HOST}/pixel.png`;
 const MISSING_PATH = "/this-page-does-not-exist";
 const VIOLATION_BINDING = "recordSecurityPolicyViolation";
-const KONAMI_SEQUENCE = [
-  "ArrowUp",
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-  "ArrowLeft",
-  "ArrowRight",
-  "b",
-  "a",
-];
 
 // Bound with exposeFunction so records survive navigations, unlike a window global.
 async function collectViolations(page: Page) {
@@ -76,7 +65,6 @@ test.beforeEach(async ({ page }) => {
 
 test("no policy violation on the home page, after accepting analytics or triggering rave mode", async ({
   page,
-  isMobile,
 }) => {
   const violations = await collectViolations(page);
   await page.goto("/", { waitUntil: "networkidle" });
@@ -85,25 +73,24 @@ test("no policy violation on the home page, after accepting analytics or trigger
   ).toBeVisible();
 
   const banner = page.getByRole("region", { name: "analytics" });
-  const gtagRequested = page.waitForRequest(GTAG_URL_PATTERN);
-  await banner.getByRole("button", { name: "accept" }).click();
-  await gtagRequested;
+  await Promise.all([
+    page.waitForRequest(GTAG_URL_PATTERN),
+    banner.getByRole("button", { name: "accept" }).click(),
+  ]);
   await expect(banner).toBeHidden();
 
-  // The Konami sequence is keyboard-only, so touch projects skip that step.
-  if (!isMobile) {
-    await pressKonamiSequence(page);
-    await expect(
-      page.getByRole("button", { name: "colorful" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await expect
-      .poll(() =>
-        page
-          .locator("div.min-h-screen")
-          .evaluate((element) => getComputedStyle(element).filter),
-      )
-      .toMatch(RAVE_FILTER_PATTERN);
-  }
+  await pressKonamiSequence(page);
+  await expect(page.getByRole("button", { name: "colorful" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect
+    .poll(() =>
+      page
+        .locator("div.min-h-screen")
+        .evaluate((element) => getComputedStyle(element).filter),
+    )
+    .toMatch(RAVE_FILTER_PATTERN);
 
   await expectOnlySentinelViolation(page, violations);
 });

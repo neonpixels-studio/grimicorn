@@ -110,8 +110,9 @@ describe("netlify security headers", () => {
 // it is generated into .vitepress/dist/_headers by the buildEnd hook (see
 // security-headers.test.ts for the generated file). netlify.toml must not also
 // declare one: a static CSP here would reach the browser next to the hashed policy
-// and could restore 'unsafe-inline'. Match the header only where it is assigned a value (`=`), so the
-// explanatory comment in netlify.toml does not trip this guard.
+// and the browser would enforce both, blocking sources the hashed policy allows.
+// Match the header only where it is assigned a value (`=`), so the explanatory
+// comment in netlify.toml does not trip this guard.
 const CSP_HEADER_ASSIGNMENT = /^\s*Content-Security-Policy\s*=/im;
 
 describe("Content-Security-Policy", () => {
