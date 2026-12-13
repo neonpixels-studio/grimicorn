@@ -78,8 +78,9 @@ import ConsentManageLink from "./ConsentManageLink.vue";
         </section>
 
         <!-- Browsers send CSP violation reports on their own from the
-           Content-Security-Policy response header (see report-uri / report-to
-           in .vitepress/headers.ts), so JS-level opt-outs like GPC/DNT cannot
+           Content-Security-Policy response header (the report-uri / report-to
+           directives that @neon-pixels/security writes in buildEnd, see
+           .vitepress/config.ts), so JS-level opt-outs like GPC/DNT cannot
            stop them. The maintainer accepted that limitation on condition that
            it is disclosed here. -->
         <section>

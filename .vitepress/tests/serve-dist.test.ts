@@ -13,8 +13,7 @@ import {
 // Unit coverage for the security-relevant pure logic in the e2e static server: the
 // traversal guard (a regression here would silently serve files outside dist) and
 // the _headers CSP parser (a regression would serve the wrong policy, or an empty
-// no-op one, while the browser smoke test still passed). Mirrors the filesystem-free
-// unit-testing approach of .vitepress/headers.ts.
+// no-op one, while the browser smoke test still passed). Both helpers are filesystem-free.
 
 // A stand-in build directory: candidateFiles takes it as an argument, so the tests
 // never touch a real filesystem.
@@ -62,6 +61,20 @@ describe("parseGlobalContentSecurityPolicy", () => {
     const headers = "/*\n  Content-Security-Policy: default-src 'self'\n";
     expect(parseGlobalContentSecurityPolicy(headers)).toBe(
       "default-src 'self'",
+    );
+  });
+
+  it("finds the policy in the shape @neon-pixels/security writes, amid its other headers", () => {
+    const headers = [
+      "/*",
+      "  X-Content-Type-Options: nosniff",
+      "  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload",
+      "  Content-Security-Policy: default-src 'self'; report-to csp-endpoint",
+      '  Reporting-Endpoints: csp-endpoint="https://collector.example.test/report"',
+      "",
+    ].join("\n");
+    expect(parseGlobalContentSecurityPolicy(headers)).toBe(
+      "default-src 'self'; report-to csp-endpoint",
     );
   });
 
