@@ -5,7 +5,8 @@ import { sentryReportEndpointFromDsn } from "@neon-pixels/security";
 import { OG_WIDTH, OG_HEIGHT, OG_IMAGE_FILENAME } from "../og-banner-spec.mjs";
 import { HERO_AVIF_HREF } from "../hero-image-spec.mjs";
 import { GITHUB_PROFILE_URL, PRIVACY_PAGE_PATH } from "./theme/constants";
-import { writeSecurityHeaders } from "./write-headers";
+import { writeHeadersFile } from "@neon-pixels/security/netlify";
+import { assertInlineScriptHashesFound, buildCspDirectives } from "./headers";
 import { withAssetCacheBust } from "./asset-cache-bust";
 import { assertBuildOutputHasNoDisallowedOrigins } from "./scan-origins";
 import { assertBuildOutputHasNoSourceMaps } from "./scan-source-maps";
@@ -438,12 +439,26 @@ export default defineConfig({
     },
   },
   async buildEnd(siteConfig: SiteConfig) {
-    await writeSecurityHeaders(
-      siteConfig.outDir,
-      ANALYTICS_ENABLED,
-      SENTRY_INGEST_ORIGIN,
-      CSP_VIOLATION_REPORT_ENDPOINT,
-    );
+    const { scriptHashes } = await writeHeadersFile(siteConfig.outDir, {
+      directives: buildCspDirectives(ANALYTICS_ENABLED, SENTRY_INGEST_ORIGIN),
+      // Only the Sentry DSN builds (production) carry an endpoint; the rest report nothing.
+      ...(CSP_VIOLATION_REPORT_ENDPOINT
+        ? { reportEndpoint: CSP_VIOLATION_REPORT_ENDPOINT }
+        : {}),
+      production: true,
+      // The preload directive only takes effect once the domain is submitted at
+      // hstspreload.org (manual, one-time, human follow-up, not automated here);
+      // until then it is inert (HSTS itself is still fully enforced after a
+      // browser's first successful HTTPS response). Removal from the browser-baked
+      // preload list is slow, and includeSubDomains means every current and future
+      // subdomain of the apex must serve valid HTTPS before submitting, or it
+      // becomes unreachable with no server-side override. Submission also requires
+      // Netlify's "Force HTTPS" domain setting (not configurable from this repo).
+      hstsPreload: true,
+      // Deny powerful features the site never uses (no payments or WebUSB).
+      extraDeniedFeatures: ["payment", "usb"],
+    });
+    assertInlineScriptHashesFound(scriptHashes);
     // Guard the rendered output too: the source-level scan can't see an origin a
     // dependency or plugin injects into the built HTML/CSS/JS (see scan-origins.ts).
     assertBuildOutputHasNoDisallowedOrigins(siteConfig.outDir);

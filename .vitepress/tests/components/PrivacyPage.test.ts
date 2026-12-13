@@ -70,7 +70,7 @@ describe("PrivacyPage", () => {
       }
     });
 
-    // Browser-generated CSP reports (report-uri / report-to in headers.ts)
+    // Browser-generated CSP reports (report-uri / report-to from @neon-pixels/security)
     // cannot honor GPC/DNT, so the page must say so. Pins each load-bearing
     // claim separately so a reword that drops one still fails.
     it("discloses that CSP reports go to Sentry even with GPC or DNT enabled", () => {

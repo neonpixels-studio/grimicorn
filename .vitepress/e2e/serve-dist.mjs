@@ -20,14 +20,14 @@ const gzipAsync = promisify(gzip);
 // (Brotli for browsers that support it, so real production transfers are slightly
 // smaller than what gzip measures here), and serving them raw would make every
 // text-asset transfer look slower than production ever is. It still applies only
-// the CSP and this compression — not netlify.toml's other static headers
-// (Cache-Control, X-Frame-Options, HSTS, etc.) — so neither consumer can catch a
-// regression in those.
+// the CSP and this compression — not the other headers in _headers (HSTS,
+// X-Frame-Options, etc.) and not netlify.toml's (Cache-Control, Cross-Origin-*) —
+// so neither consumer can catch a regression in those.
 //
 // candidateFiles and parseGlobalContentSecurityPolicy are pure (no filesystem, no
 // import.meta.url) and exported so the traversal guard and the _headers parser get
 // unit coverage (see .vitepress/tests/serve-dist.test.ts), mirroring the
-// filesystem-free design of .vitepress/headers.ts. The dist directory is resolved
+// filesystem-free design of the other build helpers. The dist directory is resolved
 // only when the server actually boots, so importing this module stays side-effect-free.
 
 const HEADERS_FILENAME = "_headers";
@@ -36,7 +36,7 @@ const NOT_FOUND_FILENAME = "404.html";
 const CSP_HEADER_NAME = "Content-Security-Policy";
 const CSP_LINE_PREFIX = `${CSP_HEADER_NAME}:`;
 // The `_headers` block whose policy applies to every path — the only place a CSP
-// is written (see buildHeadersFile in .vitepress/headers.ts).
+// is written (by @neon-pixels/security's writeHeadersFile, see buildEnd in .vitepress/config.ts).
 const GLOBAL_HEADERS_PATH = "/*";
 const LOOPBACK_HOST = "127.0.0.1";
 const DEFAULT_PORT = 4319;
