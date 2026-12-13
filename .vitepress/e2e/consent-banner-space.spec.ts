@@ -43,14 +43,20 @@ async function scrollToEnd(page: Page) {
     .toBe(true);
 }
 
-async function expectAboveBanner(content: Locator, banner: Locator) {
+// How far the content's bottom edge reaches below the banner's top edge:
+// positive means the banner covers part of the content.
+async function measureOverlap(content: Locator, banner: Locator) {
   const contentBox = await content.boundingBox();
   const bannerBox = await banner.boundingBox();
   if (!contentBox || !bannerBox) {
     throw new Error("Expected both the content and the banner to be laid out");
   }
-  expect(contentBox.y + contentBox.height).toBeLessThanOrEqual(
-    bannerBox.y + LAYOUT_TOLERANCE_PX,
+  return contentBox.y + contentBox.height - bannerBox.y;
+}
+
+async function expectAboveBanner(content: Locator, banner: Locator) {
+  expect(await measureOverlap(content, banner)).toBeLessThanOrEqual(
+    LAYOUT_TOLERANCE_PX,
   );
 }
 
@@ -69,13 +75,12 @@ async function expectReservedSpaceToMatch(
   expect(reserved - bannerHeight).toBeLessThan(LAYOUT_TOLERANCE_PX);
 }
 
-async function expectCoveredBy(content: Locator, banner: Locator) {
-  const contentBox = await content.boundingBox();
-  const bannerBox = await banner.boundingBox();
-  if (!contentBox || !bannerBox) {
-    throw new Error("Expected both the content and the banner to be laid out");
-  }
-  expect(contentBox.y + contentBox.height).toBeGreaterThan(bannerBox.y);
+// On screen, not scrolled out of view, yet hidden behind the banner.
+async function expectHiddenBehindBanner(content: Locator, banner: Locator) {
+  const overlap = await measureOverlap(content, banner);
+  const bannerHeight = (await banner.boundingBox())?.height ?? 0;
+  expect(overlap).toBeGreaterThan(0);
+  expect(overlap).toBeLessThanOrEqual(bannerHeight);
 }
 
 test("the home footer controls clear the open banner at the end of the page", async ({
@@ -136,6 +141,12 @@ test("the reserved space tracks the banner height and is released on close", asy
   await banner.getByRole("button", { name: "decline" }).click();
   await expect(banner).toBeHidden();
   await expect.poll(readReservedSpace).toBe("");
+
+  // Reopening builds a new banner element, which must reserve space again.
+  await page.getByRole("button", { name: FOOTER_LINK_NAME }).click();
+  await expect(banner).toBeVisible();
+  const reopenedHeight = (await banner.boundingBox())?.height ?? 0;
+  await expectReservedSpaceToMatch(readReservedSpace, reopenedHeight);
 });
 
 test("a focused footer control is scrolled clear of the open banner", async ({
@@ -153,17 +164,10 @@ test("a focused footer control is scrolled clear of the open banner", async ({
     const { bottom } = link.getBoundingClientRect();
     window.scrollBy(0, bottom - window.innerHeight + 1);
   });
-  await expectCoveredBy(privacyLink, banner);
+  await expectHiddenBehindBanner(privacyLink, banner);
 
   await privacyLink.focus();
   await expect
-    .poll(async () => {
-      const linkBox = await privacyLink.boundingBox();
-      const bannerBox = await banner.boundingBox();
-      if (!linkBox || !bannerBox) {
-        return false;
-      }
-      return linkBox.y + linkBox.height <= bannerBox.y + LAYOUT_TOLERANCE_PX;
-    })
-    .toBe(true);
+    .poll(() => measureOverlap(privacyLink, banner))
+    .toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX);
 });
