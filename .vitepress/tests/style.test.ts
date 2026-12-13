@@ -40,6 +40,38 @@ function stripComments(source: string) {
   return source.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
+// Scans forward from an opening `{` counting nested braces, rather than
+// anchoring on a bare `\n}`. A plain "next unindented close-brace" match
+// would silently start truncating (or mismatching) the block the moment a
+// formatter change re-indents it, or a second rule is added inside it —
+// this ties correctness to actual brace nesting instead of source
+// formatting. Fails loudly on unbalanced braces (depth never returning to
+// 0) instead of silently returning a block truncated by one character,
+// which would otherwise surface as a confusing declaration mismatch
+// somewhere else instead of naming the actual parse failure.
+function extractBracedBlock(source: string, openBraceIndex: number) {
+  let depth = 1;
+  let index = openBraceIndex + 1;
+  while (depth > 0 && index < source.length) {
+    if (source[index] === "{") {
+      depth += 1;
+    } else if (source[index] === "}") {
+      depth -= 1;
+    }
+    index += 1;
+  }
+  expect(depth, "unbalanced braces while scanning style.css").toBe(0);
+  return {
+    content: source.slice(openBraceIndex + 1, index - 1),
+    endIndex: index,
+  };
+}
+
+function braceDepthBefore(source: string, index: number) {
+  const before = source.slice(0, index);
+  return countOccurrences(before, "{") - countOccurrences(before, "}");
+}
+
 function countOccurrences(haystack: string, needle: string) {
   return haystack.split(needle).length - 1;
 }
@@ -295,6 +327,74 @@ describe("reduced motion guards", () => {
       openBraceDepth,
       "guard rule must still be inside an open prefers-reduced-motion block, not after it closed",
     ).toBe(1);
+  });
+});
+
+// .rave-toast transitions `translate` because the Tailwind v4 translate-y
+// utilities set the individual `translate` property, not `transform`. Reduced
+// motion keeps the fade but must neither animate nor change the vertical
+// offset, so the toast doesn't snap down 10px at full opacity when it hides.
+describe("rave toast transition", () => {
+  const cssWithoutComments = stripComments(readStyleCss());
+  const RAVE_RULE_PATTERN = /(?<=(?:^|[{}])\s*)\.rave-toast\s*\{([^}]*)\}/g;
+  const REDUCED_MOTION_OPEN =
+    /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{/g;
+
+  // The top-level rule only: the reduced-motion guard shares the selector but
+  // sits one brace deeper.
+  function findBaseRaveRule() {
+    return [...cssWithoutComments.matchAll(RAVE_RULE_PATTERN)].find(
+      (rule) => braceDepthBefore(cssWithoutComments, rule.index!) === 0,
+    );
+  }
+
+  function readRaveRule(open: RegExpMatchArray) {
+    const openBraceIndex = open.index! + open[0].length - 1;
+    const { content } = extractBracedBlock(cssWithoutComments, openBraceIndex);
+    const rule = content.match(/\.rave-toast\s*\{([^}]*)\}/);
+    return {
+      declarations: rule?.[1],
+      ruleIndex: openBraceIndex + 1 + (rule?.index ?? 0),
+    };
+  }
+
+  function findReducedMotionRaveRule() {
+    return [...cssWithoutComments.matchAll(REDUCED_MOTION_OPEN)]
+      .map(readRaveRule)
+      .find((rule) => rule.declarations !== undefined);
+  }
+
+  it("transitions translate and opacity, not transform", () => {
+    const baseRule = findBaseRaveRule();
+    expect(baseRule, ".rave-toast rule not found").toBeDefined();
+    const declarations = stripWhitespace(baseRule![1]);
+    expect(declarations).toContain(
+      "transition:opacity0.35sease,translate0.35sease;",
+    );
+    expect(declarations).not.toContain("transform");
+  });
+
+  it("keeps the fade but drops the slide under prefers-reduced-motion, after the base rule", () => {
+    const guard = findReducedMotionRaveRule();
+    expect(
+      guard,
+      ".rave-toast guard not inside a reduced-motion block",
+    ).toBeDefined();
+    const declarations = stripWhitespace(guard!.declarations!);
+    expect(declarations).toContain("transition:opacity0.35sease;");
+    expect(declarations).toContain("translate:-50%0;");
+    // Depth 1 means only the @media is open at the rule: no @layer wrapper
+    // inside or outside it, which would let Tailwind's utilities win.
+    expect(
+      braceDepthBefore(cssWithoutComments, guard!.ruleIndex),
+      "rave-toast guard sits inside a nested at-rule (e.g. @layer) besides the media query",
+    ).toBe(1);
+    const baseRule = findBaseRaveRule();
+    expect(baseRule, ".rave-toast rule not found").toBeDefined();
+    expect(
+      guard!.ruleIndex,
+      "equal specificity: the guard must come after the base rule to win",
+    ).toBeGreaterThan(baseRule!.index!);
   });
 });
 
@@ -599,33 +699,6 @@ describe("forced-colors gradient-text fallback", () => {
 
   const FORCED_COLORS_HEADER_PATTERN =
     /@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{/g;
-
-  // Scans forward from an opening `{` counting nested braces, rather than
-  // anchoring on a bare `\n}`. A plain "next unindented close-brace" match
-  // would silently start truncating (or mismatching) the block the moment a
-  // formatter change re-indents it, or a second rule is added inside it —
-  // this ties correctness to actual brace nesting instead of source
-  // formatting. Fails loudly on unbalanced braces (depth never returning to
-  // 0) instead of silently returning a block truncated by one character,
-  // which would otherwise surface as a confusing declaration mismatch
-  // somewhere else instead of naming the actual parse failure.
-  function extractBracedBlock(source: string, openBraceIndex: number) {
-    let depth = 1;
-    let index = openBraceIndex + 1;
-    while (depth > 0 && index < source.length) {
-      if (source[index] === "{") {
-        depth += 1;
-      } else if (source[index] === "}") {
-        depth -= 1;
-      }
-      index += 1;
-    }
-    expect(depth, "unbalanced braces while scanning style.css").toBe(0);
-    return {
-      content: source.slice(openBraceIndex + 1, index - 1),
-      endIndex: index,
-    };
-  }
 
   // Splits a block's content into its top-level rules by repeatedly finding
   // the next `{` and scanning its matching `}` — robust to however many

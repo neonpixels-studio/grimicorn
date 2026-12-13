@@ -169,7 +169,7 @@ let contentTimersActive = false;
 
 const currentTagline = computed(() => TAGLINES[tagIndex.value]);
 
-// The visible toast fades via opacity/transform rather than being removed
+// The visible toast fades via opacity/translate rather than being removed
 // from the DOM, so it never leaves the accessibility tree on its own — a
 // screen-reader user navigating by rotor/virtual cursor could land on it
 // minutes later and hear a stale "rave mode" message with nothing on screen

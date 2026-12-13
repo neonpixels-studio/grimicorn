@@ -171,7 +171,7 @@ body {
   box-shadow: 0 0 40px rgba(168, 85, 247, 0.6);
   transition:
     opacity 0.35s ease,
-    transform 0.35s ease;
+    translate 0.35s ease;
 }
 
 .animate-blink {
@@ -207,6 +207,13 @@ body {
 
   .animate-dot {
     box-shadow: none;
+  }
+
+  /* Fade only: no slide, and the offset is pinned (keeping the -50% centering)
+     so the toast doesn't snap 10px down at full opacity when it hides. */
+  .rave-toast {
+    transition: opacity 0.35s ease;
+    translate: -50% 0;
   }
 }
 
