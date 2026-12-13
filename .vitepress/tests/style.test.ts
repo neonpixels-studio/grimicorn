@@ -67,6 +67,11 @@ function extractBracedBlock(source: string, openBraceIndex: number) {
   };
 }
 
+function braceDepthBefore(source: string, index: number) {
+  const before = source.slice(0, index);
+  return countOccurrences(before, "{") - countOccurrences(before, "}");
+}
+
 function countOccurrences(haystack: string, needle: string) {
   return haystack.split(needle).length - 1;
 }
@@ -339,7 +344,10 @@ describe("rave toast transition", () => {
     const openBraceIndex = open.index! + open[0].length - 1;
     const { content } = extractBracedBlock(cssWithoutComments, openBraceIndex);
     const rule = content.match(/\.rave-toast\s*\{([^}]*)\}/);
-    return { declarations: rule?.[1], mediaIndex: open.index! };
+    return {
+      declarations: rule?.[1],
+      ruleIndex: openBraceIndex + 1 + (rule?.index ?? 0),
+    };
   }
 
   function findReducedMotionRaveRule() {
@@ -367,16 +375,15 @@ describe("rave toast transition", () => {
     const declarations = stripWhitespace(guard!.declarations!);
     expect(declarations).toContain("transition:opacity0.35sease;");
     expect(declarations).toContain("translate:-50%0;");
-    const beforeGuard = cssWithoutComments.slice(0, guard!.mediaIndex);
-    const openBraceDepth =
-      countOccurrences(beforeGuard, "{") - countOccurrences(beforeGuard, "}");
+    // Depth 1 means only the @media is open at the rule: no @layer wrapper
+    // inside or outside it, which would let Tailwind's utilities win.
     expect(
-      openBraceDepth,
-      "rave-toast guard sits inside a nested at-rule (e.g. @layer), which would let Tailwind's utilities win",
-    ).toBe(0);
+      braceDepthBefore(cssWithoutComments, guard!.ruleIndex),
+      "rave-toast guard sits inside a nested at-rule (e.g. @layer) besides the media query",
+    ).toBe(1);
     const baseRule = cssWithoutComments.match(BASE_RULE_PATTERN)!;
     expect(
-      guard!.mediaIndex,
+      guard!.ruleIndex,
       "equal specificity: the guard must come after the base rule to win",
     ).toBeGreaterThan(baseRule.index!);
   });
