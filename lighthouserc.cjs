@@ -19,7 +19,8 @@ const ORIGIN = `http://127.0.0.1:${SERVER_PORT}`;
 const HOME_URL = `${ORIGIN}/`;
 const NOT_FOUND_URL = `${ORIGIN}/404.html`;
 // Extensionless, as in production: serve-dist.mjs resolves /privacy to privacy.html
-// (cleanUrls), and a miss would fall back to the 404 page, which would still score.
+// (cleanUrls). A miss falls back to the noindex 404 page, which the SEO gate below
+// rejects, so keep that gate.
 const PRIVACY_URL = `${ORIGIN}/privacy`;
 
 // assertMatrix matchingUrlPattern values are regexes tested against the audited URL.

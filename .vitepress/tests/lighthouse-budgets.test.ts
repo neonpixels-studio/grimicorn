@@ -164,8 +164,9 @@ describe("lighthouserc.cjs privacy gates", () => {
   });
 
   it("keeps /privacy off the homepage entry", () => {
-    expect(matchingEntries(HOME_URL)).not.toContainEqual(
-      matchingEntries(PRIVACY_URL)[0],
-    );
+    const [homeEntry] = matchingEntries(HOME_URL);
+
+    expect(homeEntry).toBeDefined();
+    expect(matchingEntries(PRIVACY_URL)).not.toContainEqual(homeEntry);
   });
 });
