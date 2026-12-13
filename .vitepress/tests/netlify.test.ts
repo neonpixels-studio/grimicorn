@@ -4,20 +4,18 @@ import { resolve } from "node:path";
 
 const NETLIFY_CONFIG_PATH = resolve(process.cwd(), "netlify.toml");
 
-// One year is the recommended HSTS floor for an HTTPS-only site; we serve two.
-const HSTS_MIN_MAX_AGE_SECONDS = 31536000;
-// hstspreload.org rejects submissions under one year, independent of the
-// general HSTS floor above — kept separate so relaxing one never silently
-// breaks the other's requirement.
-const HSTS_PRELOAD_MIN_MAX_AGE_SECONDS = 31536000;
-const HSTS_HEADER_NAME = "Strict-Transport-Security";
+// The five security headers @neon-pixels/security writes into the generated
+// _headers file. netlify.toml must not also set them: Netlify combines a header set
+// in both places, so the browser would receive two values.
+const MOVED_HEADERS = [
+  "X-Frame-Options",
+  "X-Content-Type-Options",
+  "Referrer-Policy",
+  "Permissions-Policy",
+  "Strict-Transport-Security",
+];
 
 const STATIC_HEADERS = {
-  "X-Frame-Options": "DENY",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy":
-    "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
 };
@@ -63,20 +61,6 @@ function readBlockHeader(block: string, name: string) {
   return match[1];
 }
 
-function parseDirectives(headerValue: string) {
-  return headerValue
-    .split(";")
-    .map((directive) => directive.trim().toLowerCase());
-}
-
-function parseHstsMaxAge(headerValue: string) {
-  const match = headerValue.match(/(?:^|;\s*)max-age\s*=\s*(\d+)/i);
-  if (!match) {
-    throw new Error(`HSTS header has no max-age directive: "${headerValue}"`);
-  }
-  return Number(match[1]);
-}
-
 // Cache-Control delimits directives with commas (HSTS uses semicolons), so this
 // matches a max-age token after any whitespace/comma/semicolon boundary.
 function parseCacheMaxAge(headerValue: string) {
@@ -95,11 +79,6 @@ const FONT_CACHE_MIN_MAX_AGE_SECONDS = 31536000;
 const ASSET_CACHE_MIN_MAX_AGE_SECONDS = 31536000;
 
 const globalHeadersBlock = readHeadersBlockFor(GLOBAL_HEADERS_PATH);
-// Lazy so a missing header fails only the tests that read it (readBlockHeader
-// throws) instead of throwing during module evaluation, which would abort
-// collection for the whole file and silently skip every other test below.
-const readHstsHeaderValue = () =>
-  readBlockHeader(globalHeadersBlock, HSTS_HEADER_NAME);
 
 describe("netlify security headers", () => {
   it.each(Object.entries(STATIC_HEADERS))(
@@ -117,31 +96,21 @@ describe("netlify security headers", () => {
     );
   });
 
-  it("sends an HSTS max-age of at least one year", () => {
-    const maxAge = parseHstsMaxAge(readHstsHeaderValue());
-    expect(maxAge).toBeGreaterThanOrEqual(HSTS_MIN_MAX_AGE_SECONDS);
-  });
-
-  it("extends HSTS to all subdomains", () => {
-    const directives = parseDirectives(readHstsHeaderValue());
-    expect(directives).toContain("includesubdomains");
-  });
-
-  it("opts in to the HSTS preload list", () => {
-    const directives = parseDirectives(readHstsHeaderValue());
-    expect(directives).toContain("preload");
-    expect(parseHstsMaxAge(readHstsHeaderValue())).toBeGreaterThanOrEqual(
-      HSTS_PRELOAD_MIN_MAX_AGE_SECONDS,
-    );
-  });
+  it.each(MOVED_HEADERS)(
+    "does not set %s, which the generated _headers file carries",
+    (name) => {
+      expect(readFileSync(NETLIFY_CONFIG_PATH, "utf8")).not.toMatch(
+        new RegExp(`^\\s*${name}\\s*=`, "im"),
+      );
+    },
+  );
 });
 
 // The CSP carries per-build 'sha256-...' hashes for VitePress's inline scripts, so
-// it is generated into .vitepress/dist/_headers by the buildEnd hook (logic in
-// .vitepress/headers.ts, covered by headers.test.ts). netlify.toml must not also
-// declare one: netlify.toml takes precedence over _headers for a shared header
-// name, so a static CSP here would silently override the hashed policy and restore
-// 'unsafe-inline'. Match the header only where it is assigned a value (`=`), so the
+// it is generated into .vitepress/dist/_headers by the buildEnd hook (see
+// security-headers.test.ts for the generated file). netlify.toml must not also
+// declare one: a static CSP here would reach the browser next to the hashed policy
+// and could restore 'unsafe-inline'. Match the header only where it is assigned a value (`=`), so the
 // explanatory comment in netlify.toml does not trip this guard.
 const CSP_HEADER_ASSIGNMENT = /^\s*Content-Security-Policy\s*=/im;
 
