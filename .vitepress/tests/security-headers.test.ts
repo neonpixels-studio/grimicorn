@@ -249,6 +249,17 @@ describe("buildEnd on a build without the Sentry DSN", () => {
 });
 
 describe("buildEnd failure paths", () => {
+  it.each([
+    ["public key", "https://o0.ingest.us.sentry.io/1"],
+    ["project id", "https://publickey@o0.ingest.us.sentry.io"],
+    ["numeric project id", "https://publickey@sentry.example.com/relay"],
+  ])("fails the build when the DSN has no %s", async (_missingPart, dsn) => {
+    const dir = makeFixtureSite();
+    await expect(
+      runBuildEnd(dir, { ...PRODUCTION_BUILD, dsn }),
+    ).rejects.toThrow(/public key, a numeric project id/);
+  });
+
   it("fails the build on an inline style attribute", async () => {
     const dir = makeFixtureSite();
     writeFileSync(

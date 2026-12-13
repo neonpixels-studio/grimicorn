@@ -1,6 +1,7 @@
 import { defineConfig, type HeadConfig } from "vitepress";
 import type { SiteConfig, UserConfig } from "vitepress";
 import tailwindcss from "@tailwindcss/vite";
+import { sentryReportEndpointFromDsn } from "@neon-pixels/security";
 import { OG_WIDTH, OG_HEIGHT, OG_IMAGE_FILENAME } from "../og-banner-spec.mjs";
 import { HERO_AVIF_HREF } from "../hero-image-spec.mjs";
 import { GITHUB_PROFILE_URL, PRIVACY_PAGE_PATH } from "./theme/constants";
@@ -11,8 +12,8 @@ import { assertBuildOutputHasNoDisallowedOrigins } from "./scan-origins";
 import { assertBuildOutputHasNoSourceMaps } from "./scan-source-maps";
 import {
   buildSentryVitePlugins,
+  CSP_REPORT_ENVIRONMENT,
   readSentryIngestOrigin,
-  readSentrySecurityEndpoint,
   shouldUploadSourceMaps,
 } from "./sentry-build";
 import {
@@ -42,8 +43,9 @@ const ANALYTICS_ENABLED = process.env.CONTEXT === "production";
 const SENTRY_INGEST_ORIGIN = readSentryIngestOrigin(
   process.env.VITE_SENTRY_DSN,
 );
-const CSP_VIOLATION_REPORT_ENDPOINT = readSentrySecurityEndpoint(
+const CSP_VIOLATION_REPORT_ENDPOINT = sentryReportEndpointFromDsn(
   process.env.VITE_SENTRY_DSN,
+  { environment: CSP_REPORT_ENVIRONMENT },
 );
 const UPLOAD_SOURCE_MAPS = shouldUploadSourceMaps(process.env);
 // "hidden" emits maps for the Sentry upload without a sourceMappingURL comment,
