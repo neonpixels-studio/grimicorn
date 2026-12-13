@@ -6,6 +6,7 @@ const config = require("../../lighthouserc.cjs");
 
 const HOME_URL = "http://127.0.0.1:4319/";
 const NOT_FOUND_URL = "http://127.0.0.1:4319/404.html";
+const PRIVACY_URL = "http://127.0.0.1:4319/privacy";
 const CATEGORY_MIN_SCORE = 0.9;
 const NOT_FOUND_SEO_AUDITS = [
   "document-title",
@@ -37,6 +38,7 @@ function assertionsFor(url: string): Assertions {
 
 const homeAssertions = assertionsFor(HOME_URL);
 const notFoundAssertions = assertionsFor(NOT_FOUND_URL);
+const privacyAssertions = assertionsFor(PRIVACY_URL);
 
 const REQUIRED_SIZE_BUDGETS = [
   "resource-summary:total:size",
@@ -66,8 +68,12 @@ describe("lighthouserc.cjs size budgets", () => {
 });
 
 describe("lighthouserc.cjs URL coverage", () => {
-  it("collects both the homepage and the built 404 page", () => {
-    expect(config.ci.collect.url).toEqual([HOME_URL, NOT_FOUND_URL]);
+  it("collects the homepage, the built 404 page, and the privacy page", () => {
+    expect(config.ci.collect.url).toEqual([
+      HOME_URL,
+      NOT_FOUND_URL,
+      PRIVACY_URL,
+    ]);
   });
 
   it("matches each collected URL with exactly one assertMatrix entry", () => {
@@ -137,5 +143,29 @@ describe("lighthouserc.cjs 404 gates", () => {
     const levels = Object.values(notFoundAssertions).map(([level]) => level);
 
     expect(new Set(levels)).toEqual(new Set(["error"]));
+  });
+});
+
+describe("lighthouserc.cjs privacy gates", () => {
+  it.each([
+    "categories:accessibility",
+    "categories:seo",
+    "categories:best-practices",
+  ])("%s matches the homepage gate", (name) => {
+    expect(privacyAssertions[name]).toEqual(homeAssertions[name]);
+  });
+
+  it("carries only the three category gates, no performance or size budgets", () => {
+    expect(Object.keys(privacyAssertions).sort()).toEqual([
+      "categories:accessibility",
+      "categories:best-practices",
+      "categories:seo",
+    ]);
+  });
+
+  it("keeps /privacy off the homepage entry", () => {
+    expect(matchingEntries(HOME_URL)).not.toContainEqual(
+      matchingEntries(PRIVACY_URL)[0],
+    );
   });
 });
