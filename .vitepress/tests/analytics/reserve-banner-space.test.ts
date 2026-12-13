@@ -9,12 +9,13 @@ const WRAPPED_HEIGHT_PX = 150;
 
 let resizeCallback: () => void = () => {};
 const disconnect = vi.fn();
+const observe = vi.fn();
 
 class FakeResizeObserver {
   constructor(callback: () => void) {
     resizeCallback = callback;
   }
-  observe() {}
+  observe = observe;
   disconnect = disconnect;
 }
 
@@ -38,6 +39,7 @@ describe("reserveSpaceFor", () => {
   beforeEach(() => {
     vi.stubGlobal("ResizeObserver", FakeResizeObserver);
     disconnect.mockClear();
+    observe.mockClear();
   });
 
   afterEach(() => {
@@ -60,6 +62,7 @@ describe("reserveSpaceFor", () => {
   it("follows the banner when it is resized", () => {
     const banner = makeBanner(INITIAL_HEIGHT_PX);
     reserveSpaceFor(banner);
+    expect(observe).toHaveBeenCalledWith(banner, { box: "border-box" });
 
     setHeight(banner, WRAPPED_HEIGHT_PX);
     resizeCallback();

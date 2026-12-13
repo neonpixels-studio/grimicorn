@@ -24,7 +24,8 @@ export function reserveSpaceFor(banner: HTMLElement) {
     setReservedSpace(Math.ceil(banner.getBoundingClientRect().height));
   measure();
   const observer = new ResizeObserver(measure);
-  observer.observe(banner);
+  // border-box matches what measure() reads, so padding changes are seen too.
+  observer.observe(banner, { box: "border-box" });
   return () => {
     observer.disconnect();
     clearReservedSpace();

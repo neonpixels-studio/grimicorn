@@ -12,6 +12,8 @@ const GTAG_URL_PATTERN = "**/www.googletagmanager.com/**";
 const BANNER_HEIGHT_PROPERTY = "--consent-banner-height";
 // Sub-pixel layout rounding between the banner's and the content's rects.
 const LAYOUT_TOLERANCE_PX = 1;
+const WIDE_VIEWPORT_PX = 1280;
+const NARROW_VIEWPORT_PX = 320;
 
 test.beforeEach(async ({ page }) => {
   await page.route(GTAG_URL_PATTERN, (route) =>
@@ -67,6 +69,15 @@ async function expectReservedSpaceToMatch(
   expect(reserved - bannerHeight).toBeLessThan(LAYOUT_TOLERANCE_PX);
 }
 
+async function expectCoveredBy(content: Locator, banner: Locator) {
+  const contentBox = await content.boundingBox();
+  const bannerBox = await banner.boundingBox();
+  if (!contentBox || !bannerBox) {
+    throw new Error("Expected both the content and the banner to be laid out");
+  }
+  expect(contentBox.y + contentBox.height).toBeGreaterThan(bannerBox.y);
+}
+
 test("the home footer controls clear the open banner at the end of the page", async ({
   page,
 }) => {
@@ -101,6 +112,8 @@ test("the last privacy paragraph clears the open banner at the end of the page",
 test("the reserved space tracks the banner height and is released on close", async ({
   page,
 }) => {
+  // Start wide so the text sits on one line and narrowing is guaranteed to grow it.
+  await page.setViewportSize({ width: WIDE_VIEWPORT_PX, height: 800 });
   const banner = await openPageWithBanner(page, "/");
   const readReservedSpace = () =>
     page.evaluate(
@@ -113,14 +126,10 @@ test("the reserved space tracks the banner height and is released on close", asy
   await expectReservedSpaceToMatch(readReservedSpace, bannerHeight);
 
   // Narrowing the viewport rewraps the text, so the banner grows.
-  const viewport = page.viewportSize();
-  if (!viewport) {
-    throw new Error("Expected a fixed viewport size");
-  }
-  await page.setViewportSize({ width: 320, height: viewport.height });
+  await page.setViewportSize({ width: NARROW_VIEWPORT_PX, height: 800 });
   await expect
     .poll(async () => (await banner.boundingBox())?.height ?? 0)
-    .toBeGreaterThan(0);
+    .toBeGreaterThan(bannerHeight);
   const resizedHeight = (await banner.boundingBox())?.height ?? 0;
   await expectReservedSpaceToMatch(readReservedSpace, resizedHeight);
 
@@ -133,12 +142,19 @@ test("a focused footer control is scrolled clear of the open banner", async ({
   page,
 }) => {
   const banner = await openPageWithBanner(page, "/");
-  await scrollToEnd(page);
-  await page.evaluate(() => window.scrollTo(0, 0));
-
   const privacyLink = page
     .getByRole("contentinfo")
     .getByRole("link", { name: "privacy" });
+
+  // Park the link inside the viewport but behind the banner, the case only
+  // scroll-padding fixes: focusing a link that is fully off-screen would
+  // scroll it to the page end, where the body padding alone clears the banner.
+  await privacyLink.evaluate((link) => {
+    const { bottom } = link.getBoundingClientRect();
+    window.scrollBy(0, bottom - window.innerHeight + 1);
+  });
+  await expectCoveredBy(privacyLink, banner);
+
   await privacyLink.focus();
   await expect
     .poll(async () => {
