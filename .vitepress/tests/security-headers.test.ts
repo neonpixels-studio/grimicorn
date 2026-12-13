@@ -36,13 +36,13 @@ const MOVED_HEADER_VALUES = {
 
 const createdDirs: string[] = [];
 
-function makeFixtureSite(extraHtml = "") {
+function makeFixtureSite() {
   const dir = mkdtempSync(join(tmpdir(), "grimicorn-security-headers-"));
   createdDirs.push(dir);
   mkdirSync(join(dir, "guide"), { recursive: true });
   writeFileSync(
     join(dir, "index.html"),
-    `<style>${INLINE_STYLE}</style><script>${INLINE_SCRIPT}</script>${extraHtml}`,
+    `<style>${INLINE_STYLE}</style><script>${INLINE_SCRIPT}</script>`,
   );
   return dir;
 }
@@ -169,6 +169,52 @@ describe("buildEnd on a build with the Sentry DSN", () => {
     expect(sources.get("img-src")).toContain("data:");
     expect(sources.get("font-src")).toEqual(["'self'"]);
   });
+
+  it("writes exactly the expected directives with exactly the expected sources", async () => {
+    const lines = await buildProductionSite();
+    const sources = parsePolicy(headerValues(lines, CSP_HEADER)[0]);
+    const withoutHashes = (name: string) =>
+      sources.get(name)?.filter((source) => !source.startsWith("'sha256-"));
+    expect([...sources.keys()].sort()).toEqual(
+      [
+        "base-uri",
+        "connect-src",
+        "default-src",
+        "font-src",
+        "form-action",
+        "frame-ancestors",
+        "img-src",
+        "object-src",
+        "report-to",
+        "report-uri",
+        "script-src",
+        "style-src",
+      ].sort(),
+    );
+    expect(sources.get("default-src")).toEqual(["'self'"]);
+    expect(sources.get("object-src")).toEqual(["'none'"]);
+    expect(sources.get("base-uri")).toEqual(["'self'"]);
+    expect(sources.get("frame-ancestors")).toEqual(["'none'"]);
+    expect(sources.get("form-action")).toEqual(["'self'"]);
+    expect(withoutHashes("style-src")).toEqual(["'self'"]);
+    expect(withoutHashes("script-src")).toEqual([
+      "'self'",
+      "https://www.googletagmanager.com",
+    ]);
+    expect(sources.get("img-src")).toEqual([
+      "'self'",
+      "data:",
+      "https://www.googletagmanager.com",
+      "https://www.google-analytics.com",
+    ]);
+    expect(sources.get("connect-src")).toEqual([
+      "'self'",
+      "https://www.googletagmanager.com",
+      "https://www.google-analytics.com",
+      "https://region1.google-analytics.com",
+      INGEST_ORIGIN,
+    ]);
+  });
 });
 
 describe("buildEnd on a build without the Sentry DSN", () => {
@@ -214,7 +260,12 @@ describe("buildEnd failure paths", () => {
   it("refuses to overwrite a _headers file already in the output", async () => {
     const dir = makeFixtureSite();
     writeFileSync(join(dir, HEADERS_FILENAME), "/*\n  X-Test: 1\n");
-    await expect(runBuildEnd(dir, PLAIN_BUILD)).rejects.toThrow();
+    await expect(runBuildEnd(dir, PLAIN_BUILD)).rejects.toThrow(
+      /already exists/,
+    );
+    expect(readFileSync(join(dir, HEADERS_FILENAME), "utf8")).toBe(
+      "/*\n  X-Test: 1\n",
+    );
   });
 });
 

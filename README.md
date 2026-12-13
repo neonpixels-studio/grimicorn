@@ -124,7 +124,7 @@ Guardrails that fail the build loud rather than shipping a broken policy:
 - Inline markup no hash can cover (a `style` attribute, an event handler, a `javascript:` URL) makes the package throw `HeadersFileError` (`unhashable-inline`), on every build including CI.
 - An existing `_headers` in the output (e.g. a `public/_headers`) throws rather than being overwritten.
 
-**Do not add a `Content-Security-Policy` to `netlify.toml`.** For a shared header name, `netlify.toml` takes precedence over `_headers`, so a static CSP there would silently override the hashed policy and break the site. This is why `netlify.toml` carries only an explanatory comment marking the deliberate omission instead of a `Content-Security-Policy` directive.
+**Do not add a `Content-Security-Policy` to `netlify.toml`.** Netlify combines a header set in both places, so a static CSP there would reach the browser next to the hashed policy, and the browser would enforce both. This is why `netlify.toml` carries only an explanatory comment marking the deliberate omission instead of a `Content-Security-Policy` directive.
 
 ### 2. First-party origins are scanned in the built output
 

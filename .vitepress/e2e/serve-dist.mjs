@@ -20,9 +20,9 @@ const gzipAsync = promisify(gzip);
 // (Brotli for browsers that support it, so real production transfers are slightly
 // smaller than what gzip measures here), and serving them raw would make every
 // text-asset transfer look slower than production ever is. It still applies only
-// the CSP and this compression — not netlify.toml's other static headers
-// (Cache-Control, X-Frame-Options, HSTS, etc.) — so neither consumer can catch a
-// regression in those.
+// the CSP and this compression — not the other headers in _headers (HSTS,
+// X-Frame-Options, etc.) and not netlify.toml's (Cache-Control, Cross-Origin-*) —
+// so neither consumer can catch a regression in those.
 //
 // candidateFiles and parseGlobalContentSecurityPolicy are pure (no filesystem, no
 // import.meta.url) and exported so the traversal guard and the _headers parser get

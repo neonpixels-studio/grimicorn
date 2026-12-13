@@ -60,7 +60,9 @@ test("no policy violation on the home page, after accepting analytics or trigger
   ).toBeVisible();
 
   const banner = page.getByRole("region", { name: "analytics" });
+  const gtagRequested = page.waitForRequest(GTAG_URL_PATTERN);
   await banner.getByRole("button", { name: "accept" }).click();
+  await gtagRequested;
   await expect(banner).toBeHidden();
   await page.waitForLoadState("networkidle");
 
@@ -73,6 +75,18 @@ test("no policy violation on the home page, after accepting analytics or trigger
   }
 
   expect(violations).toEqual([]);
+});
+
+test("the collector sees a violation when one happens", async ({ page }) => {
+  const violations = await collectViolations(page);
+  await page.goto("/privacy", { waitUntil: "networkidle" });
+  await page.evaluate(() => {
+    const script = document.createElement("script");
+    script.textContent = "window.injected = true";
+    document.head.appendChild(script);
+  });
+  await expect.poll(() => violations).toHaveLength(1);
+  expect(violations[0]).toContain("script-src");
 });
 
 test("no policy violation on the privacy page", async ({ page }) => {
