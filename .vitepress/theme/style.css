@@ -209,9 +209,11 @@ body {
     box-shadow: none;
   }
 
-  /* Fade only: the toast still appears, but without the 10px slide. */
+  /* Fade only: no slide, and the offset is pinned (keeping the -50% centering)
+     so the toast doesn't snap 10px down at full opacity when it hides. */
   .rave-toast {
     transition: opacity 0.35s ease;
+    translate: -50% 0;
   }
 }
 

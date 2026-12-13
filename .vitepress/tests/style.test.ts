@@ -210,34 +210,6 @@ describe("skip link focus reveal", () => {
 // still lose to it. This test checks placement, not just presence, so a
 // guard that exists but is ordered before the base rule (and therefore
 // silently loses the cascade in a real browser) fails here too.
-describe("rave toast transition", () => {
-  const cssWithoutComments = stripComments(readStyleCss());
-  const baseRule = cssWithoutComments.match(
-    /(?:^|\})\s*\.rave-toast\s*\{([^}]*)\}/,
-  );
-  const reducedMotionBlock = cssWithoutComments.match(
-    /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{[\s\S]*?\.rave-toast\s*\{([^}]*)\}/,
-  );
-
-  it("transitions translate and opacity, not transform", () => {
-    expect(baseRule, ".rave-toast rule not found").not.toBeNull();
-    const transition = stripWhitespace(baseRule![1]);
-    expect(transition).toContain("opacity0.35sease");
-    expect(transition).toContain("translate0.35sease");
-    expect(transition).not.toContain("transform");
-  });
-
-  it("drops the slide but keeps the fade under prefers-reduced-motion", () => {
-    expect(
-      reducedMotionBlock,
-      ".rave-toast reduced-motion override not found",
-    ).not.toBeNull();
-    const declaration = stripWhitespace(reducedMotionBlock![1]);
-    expect(declaration).toContain("transition:opacity0.35sease;");
-    expect(declaration).not.toContain("translate");
-  });
-});
-
 describe("reduced motion guards", () => {
   // Stripped once, like the sibling enclosure checks above (skip-link focus,
   // colorful-btn focus-visible): comments can otherwise be mistaken for real
@@ -323,6 +295,67 @@ describe("reduced motion guards", () => {
       openBraceDepth,
       "guard rule must still be inside an open prefers-reduced-motion block, not after it closed",
     ).toBe(1);
+  });
+});
+
+// .rave-toast transitions `translate` because the Tailwind v4 translate-y
+// utilities set the individual `translate` property, not `transform`. Reduced
+// motion keeps the fade but must neither animate nor change the vertical
+// offset, so the toast doesn't snap down 10px at full opacity when it hides.
+describe("rave toast transition", () => {
+  const cssWithoutComments = stripComments(readStyleCss());
+  const BASE_RULE_PATTERN = /(?:^|\})\s*\.rave-toast\s*\{([^}]*)\}/;
+  const REDUCED_MOTION_OPEN =
+    /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{/g;
+
+  function extractBlockBody(source: string, openBraceIndex: number) {
+    let depth = 0;
+    for (let index = openBraceIndex; index < source.length; index += 1) {
+      depth += source[index] === "{" ? 1 : 0;
+      depth -= source[index] === "}" ? 1 : 0;
+      if (depth === 0) {
+        return source.slice(openBraceIndex + 1, index);
+      }
+    }
+    return source.slice(openBraceIndex + 1);
+  }
+
+  function findReducedMotionRaveRule() {
+    for (const open of cssWithoutComments.matchAll(REDUCED_MOTION_OPEN)) {
+      const openBraceIndex = open.index! + open[0].length - 1;
+      const body = extractBlockBody(cssWithoutComments, openBraceIndex);
+      const rule = body.match(/\.rave-toast\s*\{([^}]*)\}/);
+      if (rule) {
+        return { declarations: rule[1], mediaIndex: open.index! };
+      }
+    }
+    return null;
+  }
+
+  it("transitions translate and opacity, not transform", () => {
+    const baseRule = cssWithoutComments.match(BASE_RULE_PATTERN);
+    expect(baseRule, ".rave-toast rule not found").not.toBeNull();
+    const declarations = stripWhitespace(baseRule![1]);
+    expect(declarations).toContain(
+      "transition:opacity0.35sease,translate0.35sease;",
+    );
+    expect(declarations).not.toContain("transform");
+  });
+
+  it("keeps the fade but drops the slide under prefers-reduced-motion, after the base rule", () => {
+    const guard = findReducedMotionRaveRule();
+    expect(
+      guard,
+      ".rave-toast guard not inside a reduced-motion block",
+    ).not.toBeNull();
+    const declarations = stripWhitespace(guard!.declarations);
+    expect(declarations).toContain("transition:opacity0.35sease;");
+    expect(declarations).toContain("translate:-50%0;");
+    const baseRule = cssWithoutComments.match(BASE_RULE_PATTERN)!;
+    expect(
+      guard!.mediaIndex,
+      "equal specificity: the guard must come after the base rule to win",
+    ).toBeGreaterThan(baseRule.index!);
   });
 });
 
