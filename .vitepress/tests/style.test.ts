@@ -210,6 +210,34 @@ describe("skip link focus reveal", () => {
 // still lose to it. This test checks placement, not just presence, so a
 // guard that exists but is ordered before the base rule (and therefore
 // silently loses the cascade in a real browser) fails here too.
+describe("rave toast transition", () => {
+  const cssWithoutComments = stripComments(readStyleCss());
+  const baseRule = cssWithoutComments.match(
+    /(?:^|\})\s*\.rave-toast\s*\{([^}]*)\}/,
+  );
+  const reducedMotionBlock = cssWithoutComments.match(
+    /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{[\s\S]*?\.rave-toast\s*\{([^}]*)\}/,
+  );
+
+  it("transitions translate and opacity, not transform", () => {
+    expect(baseRule, ".rave-toast rule not found").not.toBeNull();
+    const transition = stripWhitespace(baseRule![1]);
+    expect(transition).toContain("opacity0.35sease");
+    expect(transition).toContain("translate0.35sease");
+    expect(transition).not.toContain("transform");
+  });
+
+  it("drops the slide but keeps the fade under prefers-reduced-motion", () => {
+    expect(
+      reducedMotionBlock,
+      ".rave-toast reduced-motion override not found",
+    ).not.toBeNull();
+    const declaration = stripWhitespace(reducedMotionBlock![1]);
+    expect(declaration).toContain("transition:opacity0.35sease;");
+    expect(declaration).not.toContain("translate");
+  });
+});
+
 describe("reduced motion guards", () => {
   // Stripped once, like the sibling enclosure checks above (skip-link focus,
   // colorful-btn focus-visible): comments can otherwise be mistaken for real

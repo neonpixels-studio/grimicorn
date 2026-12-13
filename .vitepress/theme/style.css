@@ -171,7 +171,7 @@ body {
   box-shadow: 0 0 40px rgba(168, 85, 247, 0.6);
   transition:
     opacity 0.35s ease,
-    transform 0.35s ease;
+    translate 0.35s ease;
 }
 
 .animate-blink {
@@ -207,6 +207,11 @@ body {
 
   .animate-dot {
     box-shadow: none;
+  }
+
+  /* Fade only: the toast still appears, but without the 10px slide. */
+  .rave-toast {
+    transition: opacity 0.35s ease;
   }
 }
 
