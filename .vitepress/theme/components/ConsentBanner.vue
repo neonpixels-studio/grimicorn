@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { MAIN_CONTENT_ID, PRIVACY_PAGE_PATH } from "../constants";
 import * as consentController from "../analytics/consent-controller";
+import { reserveSpaceFor } from "../analytics/reserve-banner-space";
 
 const { acceptAnalytics, analyticsAvailable, bannerOpen, declineAnalytics } =
   consentController;
@@ -49,6 +50,28 @@ watch(
 watch(consentController.reopenRequests, moveFocusIntoBanner, {
   flush: "post",
 });
+
+// The element exists only while the banner is open (v-if), so its presence
+// is the signal to reserve space and its removal is the signal to release it.
+let releaseReservedSpace: (() => void) | null = null;
+
+function stopReservingSpace() {
+  releaseReservedSpace?.();
+  releaseReservedSpace = null;
+}
+
+watch(
+  bannerElement,
+  (element) => {
+    stopReservingSpace();
+    if (element) {
+      releaseReservedSpace = reserveSpaceFor(element);
+    }
+  },
+  { flush: "post" },
+);
+
+onBeforeUnmount(stopReservingSpace);
 
 const BUTTON_CLASSES =
   "text-fg hover:bg-white/10 cursor-pointer border border-white/30 px-4 py-2 text-[12.5px] transition-colors";

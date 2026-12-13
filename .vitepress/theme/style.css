@@ -103,6 +103,18 @@ body {
   background: var(--color-bg);
 }
 
+/* ConsentBanner.vue sets --consent-banner-height on <html> while the fixed
+   banner is open, so the end of the page can scroll clear of it and a focused
+   control is never left behind it. Unset (banner closed), both are 0 and the
+   layout is unchanged. */
+html {
+  scroll-padding-bottom: var(--consent-banner-height, 0px);
+}
+
+body {
+  padding-bottom: var(--consent-banner-height, 0px);
+}
+
 /* VitePress resets */
 .VPNav,
 .VPLocalNav,
