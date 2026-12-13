@@ -8,6 +8,9 @@ import { test, expect, type Page } from "@playwright/test";
 const GTAG_URL_PATTERN = "**/www.googletagmanager.com/**";
 // Mirrors RAVE_FILTER_PATTERN in interactive-smoke.spec.ts: the rendered rave effect.
 const RAVE_FILTER_PATTERN = /saturate\(1\.7\) contrast\(1\.08\)/;
+// A reserved TLD that no policy allows and that never resolves.
+const SENTINEL_HOST = "csp-sentinel.invalid";
+const SENTINEL_URL = `https://${SENTINEL_HOST}/pixel.png`;
 const MISSING_PATH = "/this-page-does-not-exist";
 const VIOLATION_BINDING = "recordSecurityPolicyViolation";
 const KONAMI_SEQUENCE = [
@@ -39,19 +42,24 @@ async function collectViolations(page: Page) {
   return violations;
 }
 
-// Fires one known violation after the flow under test. Reports are queued and
-// delivered in order, so once the sentinel arrives everything before it has been
-// recorded: "only the sentinel" proves the flow was clean, and the sentinel arriving
-// proves the collector works (an empty list on its own would also pass if it broke).
+// Fires one recognizable violation after the flow under test: a blocked image from a
+// reserved hostname. Violation events are delivered in order, so once the sentinel
+// is recorded everything before it is too. Waiting for the sentinel itself (not just
+// any entry) proves the collector works, and any other entry is a real violation.
 async function expectOnlySentinelViolation(page: Page, violations: string[]) {
-  await page.evaluate(() => {
-    const script = document.createElement("script");
-    script.textContent = "window.sentinel = true";
-    document.head.appendChild(script);
-  });
-  await expect.poll(() => violations.length).toBeGreaterThan(0);
-  expect(violations).toHaveLength(1);
-  expect(violations[0]).toContain("script-src");
+  await page.evaluate((url) => {
+    const image = document.createElement("img");
+    image.src = url;
+    document.body.appendChild(image);
+  }, SENTINEL_URL);
+  await expect.poll(() => violations.some(isSentinelViolation)).toBe(true);
+  expect(
+    violations.filter((violation) => !isSentinelViolation(violation)),
+  ).toEqual([]);
+}
+
+function isSentinelViolation(violation: string) {
+  return violation.includes(SENTINEL_HOST);
 }
 
 async function pressKonamiSequence(page: Page) {
