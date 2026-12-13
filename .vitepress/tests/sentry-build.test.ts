@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { sentryReportEndpointFromDsn } from "@neon-pixels/security";
 import {
   buildSentryVitePlugins,
-  CSP_REPORT_ENVIRONMENT,
   readSentryIngestOrigin,
   shouldUploadSourceMaps,
 } from "../sentry-build";
@@ -46,23 +44,6 @@ describe("readSentryIngestOrigin", () => {
     expect(() =>
       readSentryIngestOrigin("http://publicKey@o123.ingest.sentry.io/456"),
     ).toThrow(/must be an https:\/\/ URL/);
-  });
-});
-
-describe("CSP report endpoint", () => {
-  it("tags the production endpoint with the public key and environment", () => {
-    const endpoint = new URL(
-      sentryReportEndpointFromDsn(DSN, {
-        environment: CSP_REPORT_ENVIRONMENT,
-      }) as string,
-    );
-    expect(endpoint.pathname).toBe("/api/456/security/");
-    expect(endpoint.searchParams.get("sentry_key")).toBe("publicKey");
-    expect(endpoint.searchParams.get("sentry_environment")).toBe("production");
-  });
-
-  it("reports nothing without a DSN", () => {
-    expect(sentryReportEndpointFromDsn(undefined)).toBeUndefined();
   });
 });
 

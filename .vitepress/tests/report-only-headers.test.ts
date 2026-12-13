@@ -260,10 +260,13 @@ describe("buildEnd in config.ts", () => {
   it.each([
     ["public key", "https://o0.ingest.us.sentry.io/1"],
     ["project id", "https://publickey@o0.ingest.us.sentry.io"],
+    ["numeric project id", "https://publickey@sentry.example.com/relay"],
   ])("fails the build when the DSN has no %s", async (_missingPart, dsn) => {
     vi.stubEnv("VITE_SENTRY_DSN", dsn);
     vi.stubEnv("SENTRY_AUTH_TOKEN", "");
-    await expect(runBuildEnd(makeFixtureSite())).rejects.toThrow();
+    await expect(runBuildEnd(makeFixtureSite())).rejects.toThrow(
+      /public key, a numeric project id/,
+    );
   });
 
   it("writes only the enforced policy on a build without the DSN", async () => {
