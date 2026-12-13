@@ -336,9 +336,17 @@ describe("reduced motion guards", () => {
 // offset, so the toast doesn't snap down 10px at full opacity when it hides.
 describe("rave toast transition", () => {
   const cssWithoutComments = stripComments(readStyleCss());
-  const BASE_RULE_PATTERN = /(?:^|\})\s*\.rave-toast\s*\{([^}]*)\}/;
+  const RAVE_RULE_PATTERN = /(?<=(?:^|[{}])\s*)\.rave-toast\s*\{([^}]*)\}/g;
   const REDUCED_MOTION_OPEN =
     /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{/g;
+
+  // The top-level rule only: the reduced-motion guard shares the selector but
+  // sits one brace deeper.
+  function findBaseRaveRule() {
+    return [...cssWithoutComments.matchAll(RAVE_RULE_PATTERN)].find(
+      (rule) => braceDepthBefore(cssWithoutComments, rule.index!) === 0,
+    );
+  }
 
   function readRaveRule(open: RegExpMatchArray) {
     const openBraceIndex = open.index! + open[0].length - 1;
@@ -357,8 +365,8 @@ describe("rave toast transition", () => {
   }
 
   it("transitions translate and opacity, not transform", () => {
-    const baseRule = cssWithoutComments.match(BASE_RULE_PATTERN);
-    expect(baseRule, ".rave-toast rule not found").not.toBeNull();
+    const baseRule = findBaseRaveRule();
+    expect(baseRule, ".rave-toast rule not found").toBeDefined();
     const declarations = stripWhitespace(baseRule![1]);
     expect(declarations).toContain(
       "transition:opacity0.35sease,translate0.35sease;",
@@ -381,11 +389,12 @@ describe("rave toast transition", () => {
       braceDepthBefore(cssWithoutComments, guard!.ruleIndex),
       "rave-toast guard sits inside a nested at-rule (e.g. @layer) besides the media query",
     ).toBe(1);
-    const baseRule = cssWithoutComments.match(BASE_RULE_PATTERN)!;
+    const baseRule = findBaseRaveRule();
+    expect(baseRule, ".rave-toast rule not found").toBeDefined();
     expect(
       guard!.ruleIndex,
       "equal specificity: the guard must come after the base rule to win",
-    ).toBeGreaterThan(baseRule.index!);
+    ).toBeGreaterThan(baseRule!.index!);
   });
 });
 
