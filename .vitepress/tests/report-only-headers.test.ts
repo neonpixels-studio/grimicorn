@@ -247,7 +247,23 @@ describe("buildEnd in config.ts", () => {
     const lines = readHeaderLines(dir);
     expect(headerValues(lines, ENFORCED_HEADER)).toHaveLength(1);
     expect(headerValues(lines, REPORT_ONLY_HEADER)).toHaveLength(1);
+    const [reportingEndpoints] = headerValues(
+      lines,
+      REPORTING_ENDPOINTS_HEADER,
+    );
     expect(headerValues(lines, REPORTING_ENDPOINTS_HEADER)).toHaveLength(1);
+    expect(reportingEndpoints).toContain(
+      "https://o0.ingest.us.sentry.io/api/1/security/?sentry_key=publickey&sentry_environment=production",
+    );
+  });
+
+  it.each([
+    ["public key", "https://o0.ingest.us.sentry.io/1"],
+    ["project id", "https://publickey@o0.ingest.us.sentry.io"],
+  ])("fails the build when the DSN has no %s", async (_missingPart, dsn) => {
+    vi.stubEnv("VITE_SENTRY_DSN", dsn);
+    vi.stubEnv("SENTRY_AUTH_TOKEN", "");
+    await expect(runBuildEnd(makeFixtureSite())).rejects.toThrow();
   });
 
   it("writes only the enforced policy on a build without the DSN", async () => {
