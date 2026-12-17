@@ -23,5 +23,10 @@
     "brand-color.mjs",
     "text-extract.mjs"
   ],
-  "exclude": ["node_modules", ".vitepress/cache", ".vitepress/dist"]
+  "exclude": [
+    "node_modules",
+    ".vitepress/cache",
+    ".vitepress/dist",
+    ".vitepress/dist-sentry"
+  ]
 }

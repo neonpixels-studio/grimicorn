@@ -5,6 +5,8 @@ import { promisify } from "node:util";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+const DEFAULT_DIST_DIRECTORY = "dist";
+
 const gzipAsync = promisify(gzip);
 
 // Minimal static server for the built VitePress site, used by the Playwright smoke
@@ -329,8 +331,24 @@ function resolvePort() {
   return port;
 }
 
+// An optional second argument names a sibling of .vitepress/dist (the DSN build
+// that error-reporting-dsn.spec.ts serves is moved to dist-sentry).
+// Pure and restricted to dist or dist-<letters> so the argument can't traverse out.
+export function distDirectoryNameFrom(argument) {
+  const directoryName = argument ?? DEFAULT_DIST_DIRECTORY;
+  if (!/^dist(-[a-z]+)?$/.test(directoryName)) {
+    throw new Error(`Invalid dist directory: ${directoryName}`);
+  }
+  return directoryName;
+}
+
+function resolveDistDirectory() {
+  const directoryName = distDirectoryNameFrom(process.argv[3]);
+  return fileURLToPath(new URL(`../${directoryName}`, import.meta.url));
+}
+
 function resolvePaths() {
-  const distDir = fileURLToPath(new URL("../dist", import.meta.url));
+  const distDir = resolveDistDirectory();
   return {
     distDir,
     headersFile: join(distDir, HEADERS_FILENAME),

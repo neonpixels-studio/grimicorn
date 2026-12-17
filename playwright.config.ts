@@ -1,5 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 import { createPlaywrightConfig } from "@neon-pixels/playwright-preset";
+import {
+  SENTRY_BASE_URL,
+  SENTRY_DIST_DIRECTORY,
+  SENTRY_PORT,
+} from "./.vitepress/e2e/sentry-server";
 
 // A single real-browser smoke test for the interactive behaviors (Konami rave,
 // pause-control focus handling, cursor parallax) that the happy-dom unit suite
@@ -9,6 +14,9 @@ import { createPlaywrightConfig } from "@neon-pixels/playwright-preset";
 // so a CSP regression that blocks the inline bootstrap — and therefore hydration —
 // fails here the way it would in production. `vitepress preview` would not apply
 // that header, which is why the small static server exists.
+
+// The static servers can take a while to come up on a cold CI runner.
+const WEB_SERVER_TIMEOUT_MS = 120_000;
 
 // Off the vitepress preview/dev default (4173) so a stray `npm run preview` on that
 // port can't be reused as the server — which would serve the site with no CSP and
@@ -68,10 +76,17 @@ export default defineConfig({
       use: { ...devices["iPhone 14"] },
     },
   ],
-  webServer: {
-    ...base.webServer,
-    url: BASE_URL,
-    // The static server can take a while to come up on a cold CI runner.
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      ...base.webServer,
+      url: BASE_URL,
+      timeout: WEB_SERVER_TIMEOUT_MS,
+    },
+    {
+      ...base.webServer,
+      command: `node .vitepress/e2e/serve-dist.mjs ${SENTRY_PORT} ${SENTRY_DIST_DIRECTORY}`,
+      url: SENTRY_BASE_URL,
+      timeout: WEB_SERVER_TIMEOUT_MS,
+    },
+  ],
 });
