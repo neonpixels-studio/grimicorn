@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { createSSRApp } from "vue";
+import { createSSRApp, nextTick } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { shallowMount, type VueWrapper } from "@vue/test-utils";
 import GrimicornPage from "@components/GrimicornPage.vue";
@@ -1857,35 +1857,54 @@ describe("GrimicornPage", () => {
 
     afterEach(() => {
       vi.unstubAllEnvs();
+      vi.restoreAllMocks();
     });
 
-    function footerText(wrapper: VueWrapper): string {
-      return wrapper.find("footer").text();
-    }
-
-    it("prerenders the build year, then shows the visitor's year after mount", async () => {
+    // Prerenders at build time, then hydrates that HTML at visit time.
+    async function hydrateBuildFromVisit(visitTime: Date) {
       vi.stubEnv("VITE_BUILD_YEAR", "2026");
       vi.setSystemTime(BUILD_TIME);
       const prerenderedHtml = await renderToString(createSSRApp(GrimicornPage));
       expect(prerenderedHtml).toContain("© 2026");
 
-      vi.setSystemTime(NEW_YEAR_TIME);
-      const wrapper = shallowMount(GrimicornPage);
-      await wrapper.vm.$nextTick();
+      vi.setSystemTime(visitTime);
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const container = document.createElement("div");
+      container.innerHTML = prerenderedHtml;
+      const app = createSSRApp(GrimicornPage);
+      app.mount(container);
+      await nextTick();
+      return { app, container, warnSpy };
+    }
 
-      expect(footerText(wrapper)).toContain("2027");
-      expect(footerText(wrapper)).not.toContain("2026");
-      wrapper.unmount();
+    function footerText(container: HTMLElement): string {
+      return container.querySelector("footer")?.textContent ?? "";
+    }
+
+    function hydrationWarnings(warnSpy: { mock: { calls: unknown[][] } }) {
+      return warnSpy.mock.calls.filter((call) =>
+        String(call[0]).includes("Hydration"),
+      );
+    }
+
+    it("hydrates the build-year HTML without a mismatch, then shows the new year", async () => {
+      const { app, container, warnSpy } =
+        await hydrateBuildFromVisit(NEW_YEAR_TIME);
+
+      expect(hydrationWarnings(warnSpy)).toEqual([]);
+      expect(footerText(container)).toContain("2027");
+      expect(footerText(container)).not.toContain("2026");
+      app.unmount();
     });
 
     it("keeps the same year when the visit is in the build year", async () => {
-      vi.stubEnv("VITE_BUILD_YEAR", "2026");
-      vi.setSystemTime(BUILD_TIME);
-      const wrapper = shallowMount(GrimicornPage);
-      await wrapper.vm.$nextTick();
+      const { app, container, warnSpy } = await hydrateBuildFromVisit(
+        new Date("2026-12-31T23:00:00.000Z"),
+      );
 
-      expect(footerText(wrapper)).toContain("2026");
-      wrapper.unmount();
+      expect(hydrationWarnings(warnSpy)).toEqual([]);
+      expect(footerText(container)).toContain("2026");
+      app.unmount();
     });
   });
 });

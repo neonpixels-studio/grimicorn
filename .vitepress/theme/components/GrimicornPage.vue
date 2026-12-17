@@ -472,7 +472,7 @@ watch([pageFilter, rainbowDur, glowDur], applyPageStyle, {
 // The prerendered HTML is frozen at build time, so the first render must use
 // the build year (config.ts bakes it in) to match what the server rendered;
 // onMounted then moves it to the visitor's current year. Without the define
-// (tests, dev server) the current year is the build year.
+// (e.g. vitest) the current year is used.
 const copyrightYear = ref(
   Number(import.meta.env.VITE_BUILD_YEAR) || new Date().getFullYear(),
 );
