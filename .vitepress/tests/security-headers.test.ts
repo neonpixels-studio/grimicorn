@@ -320,9 +320,12 @@ describe("buildCspDirectives", () => {
   });
 
   it("keeps www.google.com out of every directive but connect-src", () => {
-    const directives = buildCspDirectives(true);
-    expect(directives["script-src"]).not.toContain("https://www.google.com");
-    expect(directives["img-src"]).not.toContain("https://www.google.com");
+    const otherDirectives = Object.entries(buildCspDirectives(true)).filter(
+      ([directiveName]) => directiveName !== "connect-src",
+    );
+    for (const [, sources] of otherDirectives) {
+      expect(sources).not.toContain("https://www.google.com");
+    }
   });
 
   it("omits www.google.com when analytics does not ship", () => {
