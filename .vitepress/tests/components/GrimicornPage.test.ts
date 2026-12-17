@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { createSSRApp, nextTick } from "vue";
+import { createSSRApp, nextTick, type App } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { shallowMount, type VueWrapper } from "@vue/test-utils";
 import GrimicornPage from "@components/GrimicornPage.vue";
@@ -1852,10 +1852,15 @@ describe("GrimicornPage", () => {
   });
 
   describe("footer copyright year", () => {
-    const BUILD_TIME = new Date("2026-12-31T12:00:00.000Z");
-    const NEW_YEAR_TIME = new Date("2027-01-01T12:00:00.000Z");
+    const BUILD_TIME = new Date(2026, 11, 31, 12);
+    const NEW_YEAR_TIME = new Date(2027, 0, 1, 12);
+
+    const LATE_BUILD_YEAR_TIME = new Date(2026, 11, 31, 23);
+    let hydratedApp: App | undefined;
 
     afterEach(() => {
+      hydratedApp?.unmount();
+      hydratedApp = undefined;
       vi.unstubAllEnvs();
       vi.restoreAllMocks();
     });
@@ -1873,8 +1878,9 @@ describe("GrimicornPage", () => {
       container.innerHTML = prerenderedHtml;
       const app = createSSRApp(GrimicornPage);
       app.mount(container);
+      hydratedApp = app;
       await nextTick();
-      return { app, container, warnSpy };
+      return { container, warnSpy };
     }
 
     function footerText(container: HTMLElement): string {
@@ -1888,23 +1894,19 @@ describe("GrimicornPage", () => {
     }
 
     it("hydrates the build-year HTML without a mismatch, then shows the new year", async () => {
-      const { app, container, warnSpy } =
-        await hydrateBuildFromVisit(NEW_YEAR_TIME);
+      const { container, warnSpy } = await hydrateBuildFromVisit(NEW_YEAR_TIME);
 
       expect(hydrationWarnings(warnSpy)).toEqual([]);
       expect(footerText(container)).toContain("2027");
       expect(footerText(container)).not.toContain("2026");
-      app.unmount();
     });
 
     it("keeps the same year when the visit is in the build year", async () => {
-      const { app, container, warnSpy } = await hydrateBuildFromVisit(
-        new Date("2026-12-31T23:00:00.000Z"),
-      );
+      const { container, warnSpy } =
+        await hydrateBuildFromVisit(LATE_BUILD_YEAR_TIME);
 
       expect(hydrationWarnings(warnSpy)).toEqual([]);
       expect(footerText(container)).toContain("2026");
-      app.unmount();
     });
   });
 });
