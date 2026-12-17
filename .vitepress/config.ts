@@ -419,6 +419,10 @@ export default defineConfig({
     // visitor accepts the consent banner (see theme/analytics), so no inline
     // script is involved and the CSP needs no extra script hash for it.
     define: {
+      // Lets the footer hydrate with the year the HTML was prerendered with.
+      "import.meta.env.VITE_BUILD_YEAR": JSON.stringify(
+        String(new Date().getFullYear()),
+      ),
       "import.meta.env.VITE_GA_MEASUREMENT_ID": JSON.stringify(
         ANALYTICS_ENABLED ? GA_MEASUREMENT_ID : "",
       ),

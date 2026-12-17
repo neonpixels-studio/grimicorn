@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { createSSRApp } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { shallowMount, type VueWrapper } from "@vue/test-utils";
 import GrimicornPage from "@components/GrimicornPage.vue";
 import {
@@ -1845,6 +1847,44 @@ describe("GrimicornPage", () => {
       expect(findPauseButton(wrapper).exists()).toBe(false);
       expect(findFocusAnnouncement(wrapper).text()).toBe("");
 
+      wrapper.unmount();
+    });
+  });
+
+  describe("footer copyright year", () => {
+    const BUILD_TIME = new Date("2026-12-31T12:00:00.000Z");
+    const NEW_YEAR_TIME = new Date("2027-01-01T12:00:00.000Z");
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    function footerText(wrapper: VueWrapper): string {
+      return wrapper.find("footer").text();
+    }
+
+    it("prerenders the build year, then shows the visitor's year after mount", async () => {
+      vi.stubEnv("VITE_BUILD_YEAR", "2026");
+      vi.setSystemTime(BUILD_TIME);
+      const prerenderedHtml = await renderToString(createSSRApp(GrimicornPage));
+      expect(prerenderedHtml).toContain("© 2026");
+
+      vi.setSystemTime(NEW_YEAR_TIME);
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      expect(footerText(wrapper)).toContain("2027");
+      expect(footerText(wrapper)).not.toContain("2026");
+      wrapper.unmount();
+    });
+
+    it("keeps the same year when the visit is in the build year", async () => {
+      vi.stubEnv("VITE_BUILD_YEAR", "2026");
+      vi.setSystemTime(BUILD_TIME);
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      expect(footerText(wrapper)).toContain("2026");
       wrapper.unmount();
     });
   });
