@@ -32,7 +32,11 @@ import {
   GITHUB_PROFILE_URL,
   PRIVACY_PAGE_PATH,
 } from "../theme/constants";
-import { NOT_FOUND_TITLE, NOT_FOUND_DESCRIPTION } from "../not-found-meta";
+import {
+  NOT_FOUND_TITLE,
+  NOT_FOUND_DESCRIPTION,
+  SITE_TITLE,
+} from "../not-found-meta";
 
 const PUBLIC_DIR = resolve(process.cwd(), "public");
 
@@ -697,6 +701,12 @@ describe("Web app manifest installability", () => {
         `${MASKABLE_ICON_PURPOSE} requires dedicated safe-zone art`,
       ).not.toContain(MASKABLE_ICON_PURPOSE);
     }
+  });
+});
+
+describe("Open Graph site name", () => {
+  it("emits og:site_name with the site title on the indexable head", () => {
+    expect(findMetaContent(indexableHead, "og:site_name")).toBe(SITE_TITLE);
   });
 });
 

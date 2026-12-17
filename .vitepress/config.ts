@@ -143,6 +143,7 @@ const INDEXABLE_HEAD_ENTRIES: HeadConfig[] = [
   ["meta", { property: "og:type", content: "website" }],
   ["meta", { property: "og:locale", content: "en_US" }],
   ["meta", { property: "og:url", content: SITE_URL }],
+  ["meta", { property: "og:site_name", content: SITE_TITLE }],
   ["meta", { property: "og:title", content: SOCIAL_TITLE }],
   ["meta", { property: "og:description", content: DESCRIPTION }],
   ["meta", { property: "og:image", content: OG_IMAGE }],
