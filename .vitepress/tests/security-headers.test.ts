@@ -16,7 +16,7 @@ const HEADERS_FILENAME = "_headers";
 const INLINE_SCRIPT = "console.log(1)";
 const NESTED_INLINE_SCRIPT = "console.log(2)";
 const INLINE_STYLE = "body{margin:0}";
-const GOOGLE_ORIGIN = "https://www.google.com";
+const GOOGLE_SIGNALS_ORIGIN = "https://www.google.com";
 const INGEST_ORIGIN = "https://o0.ingest.us.sentry.io";
 const DSN = "https://publickey@o0.ingest.us.sentry.io/1";
 const REPORT_ENDPOINT = `${INGEST_ORIGIN}/api/1/security/?sentry_key=publickey&sentry_environment=production`;
@@ -222,7 +222,7 @@ describe("buildEnd on a build with the Sentry DSN", () => {
       "https://www.googletagmanager.com",
       "https://www.google-analytics.com",
       "https://region1.google-analytics.com",
-      GOOGLE_ORIGIN,
+      GOOGLE_SIGNALS_ORIGIN,
       INGEST_ORIGIN,
     ]);
   });
@@ -316,7 +316,7 @@ describe("buildCspDirectives", () => {
     expect(directives["connect-src"]).toContain(
       "https://region1.google-analytics.com",
     );
-    expect(directives["connect-src"]).toContain(GOOGLE_ORIGIN);
+    expect(directives["connect-src"]).toContain(GOOGLE_SIGNALS_ORIGIN);
     expect(directives["img-src"]).toContain("https://www.google-analytics.com");
   });
 
@@ -326,13 +326,13 @@ describe("buildCspDirectives", () => {
     );
     expect(otherDirectives.length).toBeGreaterThan(0);
     for (const [, sources] of otherDirectives) {
-      expect(sources).not.toContain(GOOGLE_ORIGIN);
+      expect(sources).not.toContain(GOOGLE_SIGNALS_ORIGIN);
     }
   });
 
   it("omits www.google.com when analytics does not ship", () => {
     expect(buildCspDirectives(false)["connect-src"]).not.toContain(
-      GOOGLE_ORIGIN,
+      GOOGLE_SIGNALS_ORIGIN,
     );
   });
 });

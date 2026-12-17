@@ -16,7 +16,7 @@ const GOOGLE_TAG_MANAGER_ORIGIN = "https://www.googletagmanager.com";
 const GOOGLE_ANALYTICS_ORIGIN = "https://www.google-analytics.com";
 const GOOGLE_ANALYTICS_REGION_ORIGIN = "https://region1.google-analytics.com";
 // GA4 also sends hits to www.google.com/g/collect (Google signals / ad personalization).
-const GOOGLE_ORIGIN = "https://www.google.com";
+const GOOGLE_SIGNALS_ORIGIN = "https://www.google.com";
 
 // Google Analytics is production-only (see ANALYTICS_ENABLED in config.ts), so its origins are added
 // only when analytics ships. Every non-production build then stays strictly
@@ -38,7 +38,7 @@ function buildSourceLists(
         GOOGLE_TAG_MANAGER_ORIGIN,
         GOOGLE_ANALYTICS_ORIGIN,
         GOOGLE_ANALYTICS_REGION_ORIGIN,
-        GOOGLE_ORIGIN,
+        GOOGLE_SIGNALS_ORIGIN,
       ]
     : [];
   const errorReportingConnectOrigins = errorReportingOrigin
