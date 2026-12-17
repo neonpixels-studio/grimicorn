@@ -30,9 +30,17 @@ const LOOPBACK_URL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/;
 // Loopback scripts are first-party only when the page itself is a local
 // preview. On the live site a script from a visitor's own localhost (a local
 // proxy or injector) is not ours.
+function isServedFromLoopback() {
+  const origin = globalThis.location?.origin;
+  if (!origin) {
+    return false;
+  }
+  return LOOPBACK_URL.test(origin);
+}
+
 function allowedUrls() {
   const firstParty = allowUrlsFor(FIRST_PARTY_ORIGINS);
-  if (!LOOPBACK_URL.test(window.location.origin)) {
+  if (!isServedFromLoopback()) {
     return firstParty;
   }
   return [...firstParty, LOOPBACK_URL];
