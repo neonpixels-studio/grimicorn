@@ -1,6 +1,7 @@
 node_modules
 .vitepress/cache
 .vitepress/dist
+.vitepress/dist-sentry
 dist
 .DS_Store
 test-results

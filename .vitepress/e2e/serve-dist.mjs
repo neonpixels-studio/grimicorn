@@ -320,6 +320,8 @@ function createRequestHandler(paths) {
   };
 }
 
+const DEFAULT_DIST_DIRECTORY = "dist";
+
 function resolvePort() {
   const rawPort = process.argv[2] ?? process.env.PORT ?? String(DEFAULT_PORT);
   const port = Number(rawPort);
@@ -329,8 +331,18 @@ function resolvePort() {
   return port;
 }
 
+// An optional second argument names a sibling of .vitepress/dist (the DSN build
+// that error-reporting-dsn.spec.ts serves is moved to dist-sentry).
+function resolveDistDirectory() {
+  const directoryName = process.argv[3] ?? DEFAULT_DIST_DIRECTORY;
+  if (!/^dist(-[a-z]+)?$/.test(directoryName)) {
+    throw new Error(`Invalid dist directory: ${directoryName}`);
+  }
+  return fileURLToPath(new URL(`../${directoryName}`, import.meta.url));
+}
+
 function resolvePaths() {
-  const distDir = fileURLToPath(new URL("../dist", import.meta.url));
+  const distDir = resolveDistDirectory();
   return {
     distDir,
     headersFile: join(distDir, HEADERS_FILENAME),

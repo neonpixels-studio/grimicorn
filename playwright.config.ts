@@ -18,6 +18,12 @@ const PORT = 4319;
 // matching the host here avoids a wasted ::1 connection attempt per request.
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+// Second static server for the build made with a dummy VITE_SENTRY_DSN (see the
+// build:e2e-sentry script), moved to .vitepress/dist-sentry so the plain build
+// above stays DSN-free. Only error-reporting-dsn.spec.ts talks to it.
+const SENTRY_PORT = 4320;
+const SENTRY_DIST_DIRECTORY = "dist-sentry";
+
 // The serve command is the repo's own static server, not a dev server. The build
 // itself runs in the `e2e` npm script (not here) so a reused local server can never
 // serve a stale dist, which would defeat the CSP-regression check.
@@ -68,10 +74,18 @@ export default defineConfig({
       use: { ...devices["iPhone 14"] },
     },
   ],
-  webServer: {
-    ...base.webServer,
-    url: BASE_URL,
-    // The static server can take a while to come up on a cold CI runner.
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      ...base.webServer,
+      url: BASE_URL,
+      // The static server can take a while to come up on a cold CI runner.
+      timeout: 120_000,
+    },
+    {
+      ...base.webServer,
+      command: `node .vitepress/e2e/serve-dist.mjs ${SENTRY_PORT} ${SENTRY_DIST_DIRECTORY}`,
+      url: `http://127.0.0.1:${SENTRY_PORT}`,
+      timeout: 120_000,
+    },
+  ],
 });
