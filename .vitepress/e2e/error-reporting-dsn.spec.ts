@@ -2,7 +2,11 @@ import { test, expect, type Page } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseGlobalContentSecurityPolicy } from "./serve-dist.mjs";
-import { SENTRY_BASE_URL, SENTRY_DIST_DIRECTORY } from "./sentry-server";
+import {
+  SENTRY_BASE_URL,
+  SENTRY_DIST_DIRECTORY,
+  SENTRY_INGEST_HOST,
+} from "./sentry-server";
 
 // Runs against the build made by `npm run build:e2e-sentry`: the production
 // build plus a dummy VITE_SENTRY_DSN, served with its own generated CSP by a
@@ -14,11 +18,11 @@ import { SENTRY_BASE_URL, SENTRY_DIST_DIRECTORY } from "./sentry-server";
 const DIST_DIR = resolve(process.cwd(), ".vitepress", SENTRY_DIST_DIRECTORY);
 const CHUNKS_DIR = resolve(DIST_DIR, "assets/chunks");
 const ERROR_REPORTING_CHUNK_PREFIX = "error-reporting.";
-// Must match the host in the build:e2e-sentry script's VITE_SENTRY_DSN.
-const INGEST_ORIGIN = "https://sentry-ingest.e2e.test";
+const INGEST_ORIGIN = `https://${SENTRY_INGEST_HOST}`;
 const INGEST_URL_PATTERN = `${INGEST_ORIGIN}/**`;
 const THROW_SCRIPT_PATH = "/e2e-throw.js";
 const THROWN_MESSAGE = "e2e dummy dsn error";
+const FLUSH_SENTINEL = "__flush__";
 const REPORTED = "reported";
 const VIOLATION_BINDING = "recordSecurityPolicyViolation";
 
@@ -41,6 +45,9 @@ function readConnectSrc() {
 async function collectViolations(page: Page) {
   const violations: string[] = [];
   await page.exposeFunction(VIOLATION_BINDING, (description: string) => {
+    if (description === FLUSH_SENTINEL) {
+      return;
+    }
     violations.push(description);
   });
   await page.addInitScript((binding) => {
@@ -120,6 +127,14 @@ test("the chunk loads under the real CSP and a thrown error reaches the ingest o
         : `no ingest POST; violations: ${JSON.stringify(violations)}`,
     )
     .toBe(REPORTED);
-  // exposeFunction delivery is async, so let a late violation arrive.
-  await expect.poll(() => violations).toEqual([]);
+  // Calls to an exposed function are handled in order, so once a round trip
+  // through the binding returns, every earlier violation has been recorded.
+  await page.evaluate(
+    ([binding, sentinel]) =>
+      (window as unknown as Record<string, (text: string) => Promise<void>>)[
+        binding
+      ](sentinel),
+    [VIOLATION_BINDING, FLUSH_SENTINEL] as const,
+  );
+  expect(violations).toEqual([]);
 });

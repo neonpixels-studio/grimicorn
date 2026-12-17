@@ -258,7 +258,7 @@ describe("distDirectoryNameFrom", () => {
     expect(distDirectoryNameFrom("dist-sentry")).toBe("dist-sentry");
   });
 
-  it.each(["../etc", "dist/../x", "dist-", "Dist", "dist-sentry/"])(
+  it.each(["", "../etc", "dist/../x", "dist-", "Dist", "dist-sentry/"])(
     "rejects %s",
     (argument) => {
       expect(() => distDirectoryNameFrom(argument)).toThrow(

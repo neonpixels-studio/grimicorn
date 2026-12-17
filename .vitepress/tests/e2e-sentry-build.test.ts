@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { SENTRY_INGEST_HOST } from "../e2e/sentry-server";
 
 const PACKAGE_JSON_PATH = resolve(process.cwd(), "package.json");
 const DSN_VARIABLE = "VITE_SENTRY_DSN";
-const DUMMY_INGEST_HOST = "sentry-ingest.e2e.test";
 
 function readScripts(): Record<string, string> {
   return JSON.parse(readFileSync(PACKAGE_JSON_PATH, "utf8")).scripts;
@@ -20,7 +20,7 @@ describe("the dummy-DSN e2e build", () => {
 
   it("points the dummy DSN at a reserved host that never resolves", () => {
     const command = readScripts()["build:e2e-sentry"];
-    expect(command).toContain(`@${DUMMY_INGEST_HOST}/`);
+    expect(command).toContain(`@${SENTRY_INGEST_HOST}/`);
   });
 
   it("clears the auth token so the dummy build never uploads source maps", () => {
