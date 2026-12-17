@@ -221,6 +221,7 @@ describe("buildEnd on a build with the Sentry DSN", () => {
       "https://www.googletagmanager.com",
       "https://www.google-analytics.com",
       "https://region1.google-analytics.com",
+      "https://www.google.com",
       INGEST_ORIGIN,
     ]);
   });
@@ -314,7 +315,20 @@ describe("buildCspDirectives", () => {
     expect(directives["connect-src"]).toContain(
       "https://region1.google-analytics.com",
     );
+    expect(directives["connect-src"]).toContain("https://www.google.com");
     expect(directives["img-src"]).toContain("https://www.google-analytics.com");
+  });
+
+  it("keeps www.google.com out of every directive but connect-src", () => {
+    const directives = buildCspDirectives(true);
+    expect(directives["script-src"]).not.toContain("https://www.google.com");
+    expect(directives["img-src"]).not.toContain("https://www.google.com");
+  });
+
+  it("omits www.google.com when analytics does not ship", () => {
+    expect(buildCspDirectives(false)["connect-src"]).not.toContain(
+      "https://www.google.com",
+    );
   });
 });
 
