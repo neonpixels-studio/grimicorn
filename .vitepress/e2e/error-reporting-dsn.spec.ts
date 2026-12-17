@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseGlobalContentSecurityPolicy } from "./serve-dist.mjs";
+import { SENTRY_BASE_URL, SENTRY_DIST_DIRECTORY } from "./sentry-server";
 
 // Runs against the build made by `npm run build:e2e-sentry`: the production
 // build plus a dummy VITE_SENTRY_DSN, served with its own generated CSP by a
@@ -10,9 +11,7 @@ import { parseGlobalContentSecurityPolicy } from "./serve-dist.mjs";
 // imported error-reporting chunk, and Sentry init working together. Requests to
 // the ingest origin are fulfilled by the test and never leave the machine.
 
-const SENTRY_PORT = 4320;
-const SENTRY_BASE_URL = `http://127.0.0.1:${SENTRY_PORT}`;
-const DIST_DIR = resolve(process.cwd(), ".vitepress/dist-sentry");
+const DIST_DIR = resolve(process.cwd(), ".vitepress", SENTRY_DIST_DIRECTORY);
 const CHUNKS_DIR = resolve(DIST_DIR, "assets/chunks");
 const ERROR_REPORTING_CHUNK_PREFIX = "error-reporting.";
 // Must match the host in the build:e2e-sentry script's VITE_SENTRY_DSN.
@@ -121,5 +120,6 @@ test("the chunk loads under the real CSP and a thrown error reaches the ingest o
         : `no ingest POST; violations: ${JSON.stringify(violations)}`,
     )
     .toBe(REPORTED);
-  expect(violations).toEqual([]);
+  // exposeFunction delivery is async, so let a late violation arrive.
+  await expect.poll(() => violations).toEqual([]);
 });

@@ -1,5 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 import { createPlaywrightConfig } from "@neon-pixels/playwright-preset";
+import {
+  SENTRY_BASE_URL,
+  SENTRY_DIST_DIRECTORY,
+  SENTRY_PORT,
+} from "./.vitepress/e2e/sentry-server";
 
 // A single real-browser smoke test for the interactive behaviors (Konami rave,
 // pause-control focus handling, cursor parallax) that the happy-dom unit suite
@@ -10,6 +15,9 @@ import { createPlaywrightConfig } from "@neon-pixels/playwright-preset";
 // fails here the way it would in production. `vitepress preview` would not apply
 // that header, which is why the small static server exists.
 
+// The static servers can take a while to come up on a cold CI runner.
+const WEB_SERVER_TIMEOUT_MS = 120_000;
+
 // Off the vitepress preview/dev default (4173) so a stray `npm run preview` on that
 // port can't be reused as the server — which would serve the site with no CSP and
 // silently defeat the CSP-regression check.
@@ -17,12 +25,6 @@ const PORT = 4319;
 // 127.0.0.1, not localhost: the static server binds IPv4 loopback exclusively, so
 // matching the host here avoids a wasted ::1 connection attempt per request.
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-
-// Second static server for the build made with a dummy VITE_SENTRY_DSN (see the
-// build:e2e-sentry script), moved to .vitepress/dist-sentry so the plain build
-// above stays DSN-free. Only error-reporting-dsn.spec.ts talks to it.
-const SENTRY_PORT = 4320;
-const SENTRY_DIST_DIRECTORY = "dist-sentry";
 
 // The serve command is the repo's own static server, not a dev server. The build
 // itself runs in the `e2e` npm script (not here) so a reused local server can never
@@ -78,14 +80,13 @@ export default defineConfig({
     {
       ...base.webServer,
       url: BASE_URL,
-      // The static server can take a while to come up on a cold CI runner.
-      timeout: 120_000,
+      timeout: WEB_SERVER_TIMEOUT_MS,
     },
     {
       ...base.webServer,
       command: `node .vitepress/e2e/serve-dist.mjs ${SENTRY_PORT} ${SENTRY_DIST_DIRECTORY}`,
-      url: `http://127.0.0.1:${SENTRY_PORT}`,
-      timeout: 120_000,
+      url: SENTRY_BASE_URL,
+      timeout: WEB_SERVER_TIMEOUT_MS,
     },
   ],
 });

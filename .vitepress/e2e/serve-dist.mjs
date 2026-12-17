@@ -5,6 +5,8 @@ import { promisify } from "node:util";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+const DEFAULT_DIST_DIRECTORY = "dist";
+
 const gzipAsync = promisify(gzip);
 
 // Minimal static server for the built VitePress site, used by the Playwright smoke
@@ -319,8 +321,6 @@ function createRequestHandler(paths) {
     }
   };
 }
-
-const DEFAULT_DIST_DIRECTORY = "dist";
 
 function resolvePort() {
   const rawPort = process.argv[2] ?? process.env.PORT ?? String(DEFAULT_PORT);
