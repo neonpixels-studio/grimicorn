@@ -27,6 +27,17 @@ const FIRST_PARTY_ORIGINS = [
 // run on arbitrary ports.
 const LOOPBACK_URL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/;
 
+// Loopback scripts are first-party only when the page itself is a local
+// preview. On the live site a script from a visitor's own localhost (a local
+// proxy or injector) is not ours.
+function allowedUrls() {
+  const firstParty = allowUrlsFor(FIRST_PARTY_ORIGINS);
+  if (!LOOPBACK_URL.test(window.location.origin)) {
+    return firstParty;
+  }
+  return [...firstParty, LOOPBACK_URL];
+}
+
 function withoutSessionTracking(integrations: Integration[]) {
   return integrations.filter(
     (integration) => integration.name !== SESSION_INTEGRATION_NAME,
@@ -42,9 +53,10 @@ export function initErrorReporting(app: App, dsn: string) {
     integrations: withoutSessionTracking,
     // Raised so beforeSend sees whole values and never a secret cut in half.
     maxValueLength: MAX_SCRUB_LENGTH,
-    // Only script URLs from the live site (and local preview) count as
-    // first-party; extension and injected-script errors come from other origins.
-    allowUrls: [...allowUrlsFor(FIRST_PARTY_ORIGINS), LOOPBACK_URL],
+    // Only script URLs from the live site (and, on a local preview, loopback)
+    // count as first-party; extension and injected-script errors come from
+    // other origins.
+    allowUrls: allowedUrls(),
     denyUrls: [...DENIED_URLS],
     ignoreErrors: [...IGNORED_ERRORS],
     beforeSend: scrubEvent,

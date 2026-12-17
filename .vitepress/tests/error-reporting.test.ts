@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import type { App } from "vue";
 
 const init = vi.hoisted(() => vi.fn());
@@ -45,6 +45,10 @@ beforeEach(() => {
   init.mockReset();
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe("initErrorReporting", () => {
   it("initializes Sentry for the given app and DSN in the production environment", () => {
     const { app, options } = initOptions();
@@ -76,14 +80,15 @@ describe("initErrorReporting", () => {
     expect(options.tracesSampleRate).toBeUndefined();
   });
 
-  it("allows first-party and local preview script URLs on any port, nothing else", () => {
+  it("allows only first-party script URLs when served from the live site", () => {
+    vi.stubGlobal("location", new URL("https://grimicorn.dev/"));
     const { allowUrls } = initOptions().options;
     const isAllowed = (url: string) => matchesAny(allowUrls, url);
     expect(isAllowed("https://grimicorn.dev/assets/app.abc.js")).toBe(true);
     expect(isAllowed("https://www.grimicorn.dev/assets/app.js")).toBe(true);
-    expect(isAllowed("http://localhost:4173/assets/app.js")).toBe(true);
-    expect(isAllowed("http://127.0.0.1:4319/assets/app.js")).toBe(true);
     expect(isAllowed("https://grimicorn.dev")).toBe(true);
+    expect(isAllowed("http://localhost:4173/assets/app.js")).toBe(false);
+    expect(isAllowed("http://127.0.0.1:4319/assets/app.js")).toBe(false);
     expect(isAllowed("https://grimicorn.devx/app.js")).toBe(false);
     expect(isAllowed("https://grimicorn.dev@evil.com/app.js")).toBe(false);
     expect(isAllowed("https://grimicorn.dev:8080.evil.com/app.js")).toBe(false);
@@ -91,6 +96,20 @@ describe("initErrorReporting", () => {
     expect(isAllowed("chrome-extension://abc/content.js")).toBe(false);
     expect(isAllowed("https://cdn.example.com/inject.js")).toBe(false);
   });
+
+  it.each(["http://localhost:4173", "http://127.0.0.1:4319"])(
+    "also allows loopback script URLs on any port when served from %s",
+    (origin) => {
+      vi.stubGlobal("location", new URL(origin));
+      const { allowUrls } = initOptions().options;
+      const isAllowed = (url: string) => matchesAny(allowUrls, url);
+      expect(isAllowed("http://localhost:4173/assets/app.js")).toBe(true);
+      expect(isAllowed("http://127.0.0.1:4319/assets/app.js")).toBe(true);
+      expect(isAllowed("https://grimicorn.dev/assets/app.js")).toBe(true);
+      expect(isAllowed("https://cdn.example.com/inject.js")).toBe(false);
+      expect(isAllowed("http://localhost.evil.com/app.js")).toBe(false);
+    },
+  );
 
   it("passes the shared filter lists and scrubber to Sentry", () => {
     const { options } = initOptions();
