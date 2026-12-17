@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import {
   candidateFiles,
+  distDirectoryNameFrom,
   parseGlobalContentSecurityPolicy,
   isCompressibleFile,
   clientAcceptsGzip,
@@ -249,4 +250,20 @@ describe("buildResponseHeaders", () => {
     expect(headers.Vary).toBeUndefined();
     expect(headers["Content-Type"]).toBe("font/woff2");
   });
+});
+
+describe("distDirectoryNameFrom", () => {
+  it("defaults to dist and accepts the dist-sentry sibling", () => {
+    expect(distDirectoryNameFrom(undefined)).toBe("dist");
+    expect(distDirectoryNameFrom("dist-sentry")).toBe("dist-sentry");
+  });
+
+  it.each(["../etc", "dist/../x", "dist-", "Dist", "dist-sentry/"])(
+    "rejects %s",
+    (argument) => {
+      expect(() => distDirectoryNameFrom(argument)).toThrow(
+        "Invalid dist directory",
+      );
+    },
+  );
 });

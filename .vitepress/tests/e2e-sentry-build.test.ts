@@ -23,6 +23,10 @@ describe("the dummy-DSN e2e build", () => {
     expect(command).toContain(`@${DUMMY_INGEST_HOST}/`);
   });
 
+  it("clears the auth token so the dummy build never uploads source maps", () => {
+    expect(readScripts()["build:e2e-sentry"]).toContain("SENTRY_AUTH_TOKEN= ");
+  });
+
   it("runs before the plain build, which would otherwise replace its output", () => {
     const steps = readScripts()
       .e2e.split("&&")

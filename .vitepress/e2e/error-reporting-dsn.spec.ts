@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { parseGlobalContentSecurityPolicy } from "./serve-dist.mjs";
 
 // Runs against the build made by `npm run build:e2e-sentry`: the production
 // build plus a dummy VITE_SENTRY_DSN, served with its own generated CSP by a
@@ -19,6 +20,7 @@ const INGEST_ORIGIN = "https://sentry-ingest.e2e.test";
 const INGEST_URL_PATTERN = `${INGEST_ORIGIN}/**`;
 const THROW_SCRIPT_PATH = "/e2e-throw.js";
 const THROWN_MESSAGE = "e2e dummy dsn error";
+const REPORTED = "reported";
 const VIOLATION_BINDING = "recordSecurityPolicyViolation";
 
 test.skip(
@@ -26,12 +28,14 @@ test.skip(
   "Layout-independent; the desktop projects cover every engine.",
 );
 
+// The same global policy the static server sends, not a second parser.
 function readConnectSrc() {
   const headers = readFileSync(resolve(DIST_DIR, "_headers"), "utf8");
-  const policy = headers
-    .split("\n")
-    .find((line) => line.includes("Content-Security-Policy:"));
-  return policy?.match(/connect-src ([^;]*)/)?.[1] ?? "";
+  return (
+    parseGlobalContentSecurityPolicy(headers).match(
+      /connect-src ([^;]*)/,
+    )?.[1] ?? ""
+  );
 }
 
 // Bound with exposeFunction so records survive navigations, unlike a window global.
@@ -109,8 +113,13 @@ test("the chunk loads under the real CSP and a thrown error reaches the ingest o
     document.head.appendChild(script);
   }, THROW_SCRIPT_PATH);
 
+  // The poll value carries the violations so a CSP block explains itself on failure.
   await expect
-    .poll(() => ingestBodies.some((body) => body.includes(THROWN_MESSAGE)))
-    .toBe(true);
+    .poll(() =>
+      ingestBodies.some((body) => body.includes(THROWN_MESSAGE))
+        ? REPORTED
+        : `no ingest POST; violations: ${JSON.stringify(violations)}`,
+    )
+    .toBe(REPORTED);
   expect(violations).toEqual([]);
 });

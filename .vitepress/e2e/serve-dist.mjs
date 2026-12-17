@@ -333,11 +333,17 @@ function resolvePort() {
 
 // An optional second argument names a sibling of .vitepress/dist (the DSN build
 // that error-reporting-dsn.spec.ts serves is moved to dist-sentry).
-function resolveDistDirectory() {
-  const directoryName = process.argv[3] ?? DEFAULT_DIST_DIRECTORY;
+// Pure and restricted to dist or dist-<letters> so the argument can't traverse out.
+export function distDirectoryNameFrom(argument) {
+  const directoryName = argument ?? DEFAULT_DIST_DIRECTORY;
   if (!/^dist(-[a-z]+)?$/.test(directoryName)) {
     throw new Error(`Invalid dist directory: ${directoryName}`);
   }
+  return directoryName;
+}
+
+function resolveDistDirectory() {
+  const directoryName = distDirectoryNameFrom(process.argv[3]);
   return fileURLToPath(new URL(`../${directoryName}`, import.meta.url));
 }
 
