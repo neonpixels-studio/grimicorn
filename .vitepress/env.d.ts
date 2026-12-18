@@ -8,6 +8,8 @@ declare module "*.css" {}
 // vite/client's ImportMetaEnv through declaration merging.
 interface ImportMetaEnv {
   readonly VITE_SENTRY_DSN?: string;
+  // Injected by config.ts at build time; the year the HTML was prerendered.
+  readonly VITE_BUILD_YEAR?: string;
   // Injected by config.ts on the production deploy only; never read from a file.
   readonly VITE_GA_MEASUREMENT_ID?: string;
 }

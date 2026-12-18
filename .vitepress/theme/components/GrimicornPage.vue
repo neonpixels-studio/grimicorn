@@ -469,7 +469,16 @@ watch([pageFilter, rainbowDur, glowDur], applyPageStyle, {
   flush: "post",
 });
 
+// The prerendered HTML is frozen at build time, so the first render must use
+// the build year (config.ts bakes it in) to match what the server rendered;
+// onMounted then moves it to the visitor's current year. Without the define
+// (e.g. vitest) the current year is used.
+const copyrightYear = ref(
+  Number(import.meta.env.VITE_BUILD_YEAR) || new Date().getFullYear(),
+);
+
 onMounted(() => {
+  copyrightYear.value = new Date().getFullYear();
   applyPageStyle();
 
   // Seed the static content that shows regardless of motion preference; the
@@ -981,7 +990,7 @@ onUnmounted(() => {
              Sentry data flows, so this link must stay visible on every render,
              not gated behind an interaction. -->
           <span
-            >grimicorn.dev &mdash; &copy; {{ new Date().getFullYear() }}
+            >grimicorn.dev &mdash; &copy; {{ copyrightYear }}
             &middot;
             <a
               :href="PRIVACY_PAGE_PATH"
