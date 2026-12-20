@@ -26,15 +26,26 @@ interface PageLastmod {
 export const PAGE_LASTMOD: Record<string, PageLastmod> = {
   "/": {
     lastmod: "2026-12-18",
-    sources: ["index.md", ".vitepress/theme/components/GrimicornPage.vue"],
+    sources: [
+      "index.md",
+      ".vitepress/theme/components/GrimicornPage.vue",
+      ".vitepress/theme/components/ConsentManageLink.vue",
+      ".vitepress/theme/constants.ts",
+    ],
     sourceHash:
-      "d9ac5b2af9decf84c6a84a3584c56728ccefc1e6f9b2aab465006a6639ee165b",
+      "73eab1f868f0a57b759480e77f9a95f2e2dede3572651cd66fc186f0cb93ebeb",
   },
   "/privacy": {
     lastmod: "2026-12-13",
-    sources: ["privacy.md", ".vitepress/theme/components/PrivacyPage.vue"],
+    sources: [
+      "privacy.md",
+      ".vitepress/theme/components/PrivacyPage.vue",
+      ".vitepress/theme/components/ConsentManageLink.vue",
+      ".vitepress/theme/constants.ts",
+      ".vitepress/theme/analytics/consent-controller.ts",
+    ],
     sourceHash:
-      "d2b19678b7f890620889953099aa6c81152ea20262740a83ad47a3a0412979bf",
+      "ea7ef18ad469f2f144eff78b977564e47cb1f2785e1c7b950592db6aeb7c9173",
   },
 };
 
@@ -42,10 +53,15 @@ function pathFromSitemapUrl(url: string): string {
   return new URL(url, "https://sitemap.invalid/").pathname;
 }
 
-// A page missing from PAGE_LASTMOD keeps no <lastmod> rather than a guessed one.
+// Fails loud on a page with no entry: a new page must get an honest date here
+// rather than ship without one.
 export function addLastmod(items: SitemapItem[]): SitemapItem[] {
   return items.map((item) => {
-    const entry = PAGE_LASTMOD[pathFromSitemapUrl(item.url)];
-    return entry === undefined ? item : { ...item, lastmod: entry.lastmod };
+    const path = pathFromSitemapUrl(item.url);
+    const entry = PAGE_LASTMOD[path];
+    if (entry === undefined) {
+      throw new Error(`addLastmod: no lastmod registered for ${path}`);
+    }
+    return { ...item, lastmod: entry.lastmod };
   });
 }
