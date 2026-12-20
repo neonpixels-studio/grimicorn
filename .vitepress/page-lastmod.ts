@@ -1,3 +1,4 @@
+import { PRIVACY_PAGE_PATH } from "./theme/constants";
 import type { SiteConfig } from "vitepress";
 
 type SitemapItem = Parameters<
@@ -33,9 +34,9 @@ export const PAGE_LASTMOD: Record<string, PageLastmod> = {
       ".vitepress/theme/constants.ts",
     ],
     sourceHash:
-      "73eab1f868f0a57b759480e77f9a95f2e2dede3572651cd66fc186f0cb93ebeb",
+      "61cde7be581e8b3bd86f42e5e446553d913d4d3a656646b722795c00a92e27c3",
   },
-  "/privacy": {
+  [PRIVACY_PAGE_PATH]: {
     lastmod: "2026-12-13",
     sources: [
       "privacy.md",
@@ -45,7 +46,7 @@ export const PAGE_LASTMOD: Record<string, PageLastmod> = {
       ".vitepress/theme/analytics/consent-controller.ts",
     ],
     sourceHash:
-      "ea7ef18ad469f2f144eff78b977564e47cb1f2785e1c7b950592db6aeb7c9173",
+      "a2fb3d3579fc87447f2c33f40825e183b20a6296e021742f4867a0eeecc682b7",
   },
 };
 

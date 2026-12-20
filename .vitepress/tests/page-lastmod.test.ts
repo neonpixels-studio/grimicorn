@@ -4,22 +4,44 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CONSENT_LIFETIME_DAYS, consentStorageKey } from "@neon-pixels/consent";
 import { CONSENT_APP_NAME } from "../theme/analytics/consent-controller";
+import { PRIVACY_PAGE_PATH } from "../theme/constants";
+import {
+  buildFixturePageData,
+  callTransformPageData,
+} from "./head-test-helpers";
 import config from "../config";
 import { addLastmod, PAGE_LASTMOD } from "../page-lastmod";
 
 const PROJECT_ROOT = resolve(import.meta.dirname, "../..");
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Values /privacy prints that come from @neon-pixels/consent, so no repo source
-// file changes when a dependency bump alters them.
-const PRIVACY_PATH = "/privacy";
-const RESOLVED_PACKAGE_VALUES: Record<string, string> = {
-  [PRIVACY_PATH]: `${CONSENT_LIFETIME_DAYS}:${consentStorageKey(CONSENT_APP_NAME)}`,
+// Content that reaches a page without living in its own source files: the
+// page-specific head (JSON-LD, social tags, the og:image cache-bust token) and,
+// for /privacy, the values @neon-pixels/consent supplies. Hashing them means a
+// dependency bump or a config.ts edit that changes visible content trips the
+// guard too.
+const PAGE_RELATIVE_PATHS: Record<string, string> = {
+  "/": "index.md",
+  [PRIVACY_PAGE_PATH]: "privacy.md",
 };
+const PRIVACY_CONSENT_VALUES = `${CONSENT_LIFETIME_DAYS}:${consentStorageKey(CONSENT_APP_NAME)}`;
 
-function hashSources(path: string, sources: string[]): string {
+async function resolveRenderedValues(path: string): Promise<string> {
+  const relativePath = PAGE_RELATIVE_PATHS[path];
+  if (relativePath === undefined) {
+    throw new Error(`no source page registered for ${path}`);
+  }
+  const pageData = await callTransformPageData(
+    buildFixturePageData({ relativePath }),
+  );
+  const consentValues =
+    path === PRIVACY_PAGE_PATH ? PRIVACY_CONSENT_VALUES : "";
+  return JSON.stringify(pageData.frontmatter.head) + consentValues;
+}
+
+async function hashPage(path: string, sources: string[]): Promise<string> {
   const hash = createHash("sha256");
-  hash.update(RESOLVED_PACKAGE_VALUES[path] ?? "");
+  hash.update(await resolveRenderedValues(path));
   for (const source of sources) {
     hash.update(source);
     hash.update(readFileSync(resolve(PROJECT_ROOT, source)));
@@ -41,10 +63,11 @@ describe("sitemap lastmod", () => {
 
   it.each(Object.entries(PAGE_LASTMOD))(
     "%s content sources are unchanged since its lastmod was set",
-    (path, entry) => {
+    async (path, entry) => {
+      const actualHash = await hashPage(path, entry.sources);
       expect(
-        hashSources(path, entry.sources),
-        `${path}: a content source changed. Bump lastmod if the page's content changed, then set sourceHash to the new value.`,
+        actualHash,
+        `${path}: a content source changed. Bump lastmod if the page's content changed, then set sourceHash to ${actualHash}`,
       ).toBe(entry.sourceHash);
     },
   );
