@@ -7,6 +7,7 @@ import { HERO_AVIF_HREF } from "../hero-image-spec.mjs";
 import { GITHUB_PROFILE_URL, PRIVACY_PAGE_PATH } from "./theme/constants";
 import { writeHeadersFile } from "@neon-pixels/security/netlify";
 import { assertInlineScriptHashesFound, buildCspDirectives } from "./headers";
+import { addLastmod } from "./page-lastmod";
 import { withAssetCacheBust } from "./asset-cache-bust";
 import { assertBuildOutputHasNoDisallowedOrigins } from "./scan-origins";
 import { assertBuildOutputHasNoSourceMaps } from "./scan-source-maps";
@@ -234,6 +235,7 @@ export default defineConfig({
   cleanUrls: true,
   sitemap: {
     hostname: SITE_URL,
+    transformItems: addLastmod,
   },
   head: [
     // Fonts are self-hosted via @font-face in .vitepress/theme/fonts.css
