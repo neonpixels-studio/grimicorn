@@ -340,14 +340,14 @@ function stopContentTimers() {
 }
 
 // Single decision point for whether the auto-advancing content stream runs.
-// It stays frozen when either input asks it to: the OS reduced-motion
-// preference (passed in explicitly by the caller) or the visitor's manual
-// pause control. Routing both through here means neither can silently override
-// the other — a paused visitor whose OS flips reduced motion off keeps their
+// It stays frozen when any input asks it to: the OS reduced-motion
+// preference (passed in explicitly by the caller), the visitor's manual
+// pause control, or a hidden tab (document.hidden, read live). Routing all
+// through here means none can silently override the others — a paused visitor whose OS flips reduced motion off keeps their
 // pause, and a reduced-motion visitor who toggles the control never starts
 // motion the OS is still asking to suppress.
 function resolveContentTimers(reducedMotionPreferred: boolean) {
-  if (reducedMotionPreferred || contentPaused.value) {
+  if (reducedMotionPreferred || contentPaused.value || document.hidden) {
     stopContentTimers();
     return;
   }
@@ -364,6 +364,14 @@ function resolveContentTimers(reducedMotionPreferred: boolean) {
 function reconcileMotion(reducedMotionPreferred: boolean) {
   streamCanAutoAdvance.value = !reducedMotionPreferred;
   resolveContentTimers(reducedMotionPreferred);
+}
+
+// Re-resolves the timers when the tab is hidden or shown. Only the timers are
+// touched: streamCanAutoAdvance (and so the pause control) is left alone.
+// Reads the live reduced-motion query so returning to the tab never starts
+// motion the OS suppresses; a missing binding fails closed like onMounted.
+function handleVisibilityChange() {
+  resolveContentTimers(reducedMotionQuery?.matches ?? true);
 }
 
 // Flips the manual pause state behind the visible control, then reconciles the
@@ -487,6 +495,7 @@ onMounted(() => {
   logs.value = LOG_POOL.slice(0, INITIAL_LOG_COUNT).map(stamp);
 
   window.addEventListener("keydown", onKeyDown);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
 
   // Guard against non-browser/test environments where matchMedia doesn't
   // exist at all (e.g. SSR) instead of letting onMounted throw: fail closed
@@ -521,6 +530,7 @@ onUnmounted(() => {
   clearTimeout(toastTimer);
   clearTimeout(toastAnnouncementClearTimer);
   window.removeEventListener("keydown", onKeyDown);
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
   reducedMotionQuery?.removeEventListener("change", handleReducedMotionChange);
   finePointerQuery?.removeEventListener("change", handleFinePointerChange);
   stopParallax();

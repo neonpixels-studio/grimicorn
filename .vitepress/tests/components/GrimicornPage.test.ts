@@ -1471,6 +1471,135 @@ describe("GrimicornPage", () => {
     });
   });
 
+  describe("tab visibility", () => {
+    let hidden = false;
+
+    function setTabHidden(nextHidden: boolean) {
+      hidden = nextHidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+
+    beforeEach(() => {
+      hidden = false;
+      vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("stops the tagline and log timers while hidden and restarts them when visible", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      setTabHidden(true);
+      const taglineWhenHidden = getTagline(wrapper);
+      const logCountWhenHidden = getLogCount(wrapper);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS * 3 + LOG_APPEND_INTERVAL_MS * 3,
+      );
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).toBe(taglineWhenHidden);
+      expect(getLogCount(wrapper)).toBe(logCountWhenHidden);
+
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS + LOG_APPEND_INTERVAL_MS * 5,
+      );
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).not.toBe(taglineWhenHidden);
+      expect(getLogCount(wrapper)).toBe(MAX_LOG_COUNT);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the timers stopped after hide and show when the visitor paused", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      await findPauseButton(wrapper).trigger("click");
+      const taglineAtPause = getTagline(wrapper);
+      const logCountAtPause = getLogCount(wrapper);
+
+      setTabHidden(true);
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS * 3 + LOG_APPEND_INTERVAL_MS * 3,
+      );
+      await wrapper.vm.$nextTick();
+
+      expect(getTagline(wrapper)).toBe(taglineAtPause);
+      expect(getLogCount(wrapper)).toBe(logCountAtPause);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the timers stopped after hide and show under reduced motion", async () => {
+      mockPrefersReducedMotion(true);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const taglineAtMount = getTagline(wrapper);
+      const logCountAtMount = getLogCount(wrapper);
+
+      setTabHidden(true);
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS * 3 + LOG_APPEND_INTERVAL_MS * 3,
+      );
+      await wrapper.vm.$nextTick();
+
+      expect(getTagline(wrapper)).toBe(taglineAtMount);
+      expect(getLogCount(wrapper)).toBe(logCountAtMount);
+      expect(vi.getTimerCount()).toBe(0);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the pause control and its label while hidden", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      setTabHidden(true);
+      await wrapper.vm.$nextTick();
+
+      const pauseButton = findPauseButton(wrapper);
+      expect(pauseButton.exists()).toBe(true);
+      expect(pauseButton.text()).toBe("pause live updates");
+      expect(pauseButton.attributes("aria-pressed")).toBe("false");
+
+      wrapper.unmount();
+    });
+
+    it("removes the exact visibilitychange listener that was registered, on unmount", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const addSpy = vi.spyOn(document, "addEventListener");
+      const removeSpy = vi.spyOn(document, "removeEventListener");
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const registered = addSpy.mock.calls.find(
+        ([eventName]) => eventName === "visibilitychange",
+      );
+      expect(registered).toBeDefined();
+
+      wrapper.unmount();
+
+      expect(removeSpy).toHaveBeenCalledWith(
+        "visibilitychange",
+        registered![1],
+      );
+    });
+  });
+
   describe("visitor-facing pause control (WCAG 2.2.2)", () => {
     afterEach(() => {
       vi.restoreAllMocks();
