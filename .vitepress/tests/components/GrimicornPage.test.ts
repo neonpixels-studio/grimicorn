@@ -1578,9 +1578,60 @@ describe("GrimicornPage", () => {
       expect(getLogCount(wrapper)).toBe(logCountAtMount);
 
       setTabHidden(false);
-      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS + LOG_APPEND_INTERVAL_MS * 5,
+      );
       await wrapper.vm.$nextTick();
       expect(getTagline(wrapper)).not.toBe(taglineAtMount);
+      expect(getLogCount(wrapper)).toBeGreaterThan(logCountAtMount);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the timers stopped when reduced motion turns off while hidden", async () => {
+      const { setMatches } = mockPrefersReducedMotion(true);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      setTabHidden(true);
+      setMatches(false);
+      await wrapper.vm.$nextTick();
+
+      const taglineWhenHidden = getTagline(wrapper);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS * 3);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).toBe(taglineWhenHidden);
+      expect(vi.getTimerCount()).toBe(0);
+
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).not.toBe(taglineWhenHidden);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the timers stopped when the visitor resumes while hidden", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const pauseButton = findPauseButton(wrapper);
+      await pauseButton.trigger("click");
+      setTabHidden(true);
+      await pauseButton.trigger("click");
+
+      const taglineWhenHidden = getTagline(wrapper);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS * 3);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).toBe(taglineWhenHidden);
+
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).not.toBe(taglineWhenHidden);
 
       wrapper.unmount();
     });
