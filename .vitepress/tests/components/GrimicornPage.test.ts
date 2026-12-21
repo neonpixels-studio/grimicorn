@@ -1636,6 +1636,21 @@ describe("GrimicornPage", () => {
       wrapper.unmount();
     });
 
+    it("does not stack timers on a visibilitychange while already visible", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const timersBefore = vi.getTimerCount();
+      setTabHidden(false);
+      setTabHidden(false);
+
+      expect(vi.getTimerCount()).toBe(timersBefore);
+
+      wrapper.unmount();
+    });
+
     it("keeps the pause control and its label while hidden", async () => {
       mockPrefersReducedMotion(false);
       mockAnimationFrame();
