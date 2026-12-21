@@ -1471,6 +1471,225 @@ describe("GrimicornPage", () => {
     });
   });
 
+  describe("tab visibility", () => {
+    let hidden = false;
+
+    function setTabHidden(nextHidden: boolean) {
+      hidden = nextHidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+
+    beforeEach(() => {
+      hidden = false;
+      vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("stops the tagline and log timers while hidden and restarts them when visible", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      setTabHidden(true);
+      const taglineWhenHidden = getTagline(wrapper);
+      const logCountWhenHidden = getLogCount(wrapper);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS * 3 + LOG_APPEND_INTERVAL_MS * 3,
+      );
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).toBe(taglineWhenHidden);
+      expect(getLogCount(wrapper)).toBe(logCountWhenHidden);
+
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS + LOG_APPEND_INTERVAL_MS * 5,
+      );
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).not.toBe(taglineWhenHidden);
+      expect(getLogCount(wrapper)).toBe(MAX_LOG_COUNT);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the timers stopped after hide and show when the visitor paused", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      await findPauseButton(wrapper).trigger("click");
+      const taglineAtPause = getTagline(wrapper);
+      const logCountAtPause = getLogCount(wrapper);
+
+      setTabHidden(true);
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS * 3 + LOG_APPEND_INTERVAL_MS * 3,
+      );
+      await wrapper.vm.$nextTick();
+
+      expect(getTagline(wrapper)).toBe(taglineAtPause);
+      expect(getLogCount(wrapper)).toBe(logCountAtPause);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the timers stopped after hide and show under reduced motion", async () => {
+      mockPrefersReducedMotion(true);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const taglineAtMount = getTagline(wrapper);
+      const logCountAtMount = getLogCount(wrapper);
+
+      setTabHidden(true);
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS * 3 + LOG_APPEND_INTERVAL_MS * 3,
+      );
+      await wrapper.vm.$nextTick();
+
+      expect(getTagline(wrapper)).toBe(taglineAtMount);
+      expect(getLogCount(wrapper)).toBe(logCountAtMount);
+      expect(vi.getTimerCount()).toBe(0);
+
+      wrapper.unmount();
+    });
+
+    it("never starts the timers when the page mounts in a hidden tab, then starts them when shown", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      hidden = true;
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const taglineAtMount = getTagline(wrapper);
+      const logCountAtMount = getLogCount(wrapper);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS * 3 + LOG_APPEND_INTERVAL_MS * 3,
+      );
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).toBe(taglineAtMount);
+      expect(getLogCount(wrapper)).toBe(logCountAtMount);
+
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS + LOG_APPEND_INTERVAL_MS * 5,
+      );
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).not.toBe(taglineAtMount);
+      expect(getLogCount(wrapper)).toBeGreaterThan(logCountAtMount);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the timers stopped when reduced motion turns off while hidden", async () => {
+      const { setMatches } = mockPrefersReducedMotion(true);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      setTabHidden(true);
+      setMatches(false);
+      await wrapper.vm.$nextTick();
+
+      const taglineWhenHidden = getTagline(wrapper);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS * 3);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).toBe(taglineWhenHidden);
+      expect(vi.getTimerCount()).toBe(0);
+
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).not.toBe(taglineWhenHidden);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the timers stopped when the visitor resumes while hidden", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const pauseButton = findPauseButton(wrapper);
+      await pauseButton.trigger("click");
+      setTabHidden(true);
+      await pauseButton.trigger("click");
+
+      const taglineWhenHidden = getTagline(wrapper);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS * 3);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).toBe(taglineWhenHidden);
+
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).not.toBe(taglineWhenHidden);
+
+      wrapper.unmount();
+    });
+
+    it("does not stack timers on a visibilitychange while already visible", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const timersBefore = vi.getTimerCount();
+      setTabHidden(false);
+      setTabHidden(false);
+
+      expect(vi.getTimerCount()).toBe(timersBefore);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the pause control and its label while hidden", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      setTabHidden(true);
+      await wrapper.vm.$nextTick();
+
+      const pauseButton = findPauseButton(wrapper);
+      expect(pauseButton.exists()).toBe(true);
+      expect(pauseButton.text()).toBe("pause live updates");
+      expect(pauseButton.attributes("aria-pressed")).toBe("false");
+
+      wrapper.unmount();
+    });
+
+    it("removes the exact visibilitychange listener that was registered, on unmount", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const addSpy = vi.spyOn(document, "addEventListener");
+      const removeSpy = vi.spyOn(document, "removeEventListener");
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const registered = addSpy.mock.calls.find(
+        ([eventName]) => eventName === "visibilitychange",
+      );
+      expect(registered).toBeDefined();
+
+      wrapper.unmount();
+
+      expect(removeSpy).toHaveBeenCalledWith(
+        "visibilitychange",
+        registered![1],
+      );
+    });
+  });
+
   describe("visitor-facing pause control (WCAG 2.2.2)", () => {
     afterEach(() => {
       vi.restoreAllMocks();

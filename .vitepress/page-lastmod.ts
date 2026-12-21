@@ -34,7 +34,7 @@ export const PAGE_LASTMOD: Record<string, PageLastmod> = {
       ".vitepress/theme/constants.ts",
     ],
     sourceHash:
-      "61cde7be581e8b3bd86f42e5e446553d913d4d3a656646b722795c00a92e27c3",
+      "382fe455cd997b3aa5c005bfdd5bb8a369b247e990d636be978bc65c77a65d70",
   },
   [PRIVACY_PAGE_PATH]: {
     lastmod: "2026-12-13",
