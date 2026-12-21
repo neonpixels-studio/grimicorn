@@ -343,9 +343,10 @@ function stopContentTimers() {
 // It stays frozen when any input asks it to: the OS reduced-motion
 // preference (passed in explicitly by the caller), the visitor's manual
 // pause control, or a hidden tab (document.hidden, read live). Routing all
-// through here means none can silently override the others — a paused visitor whose OS flips reduced motion off keeps their
-// pause, and a reduced-motion visitor who toggles the control never starts
-// motion the OS is still asking to suppress.
+// through here means none can silently override the others: a paused visitor
+// whose OS flips reduced motion off keeps their pause, and a reduced-motion
+// visitor who toggles the control never starts motion the OS is still asking
+// to suppress.
 function resolveContentTimers(reducedMotionPreferred: boolean) {
   if (reducedMotionPreferred || contentPaused.value || document.hidden) {
     stopContentTimers();

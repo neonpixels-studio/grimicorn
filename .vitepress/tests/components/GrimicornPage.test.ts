@@ -1561,6 +1561,30 @@ describe("GrimicornPage", () => {
       wrapper.unmount();
     });
 
+    it("never starts the timers when the page mounts in a hidden tab, then starts them when shown", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      hidden = true;
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      const taglineAtMount = getTagline(wrapper);
+      const logCountAtMount = getLogCount(wrapper);
+      await vi.advanceTimersByTimeAsync(
+        TAGLINE_ROTATION_INTERVAL_MS * 3 + LOG_APPEND_INTERVAL_MS * 3,
+      );
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).toBe(taglineAtMount);
+      expect(getLogCount(wrapper)).toBe(logCountAtMount);
+
+      setTabHidden(false);
+      await vi.advanceTimersByTimeAsync(TAGLINE_ROTATION_INTERVAL_MS);
+      await wrapper.vm.$nextTick();
+      expect(getTagline(wrapper)).not.toBe(taglineAtMount);
+
+      wrapper.unmount();
+    });
+
     it("keeps the pause control and its label while hidden", async () => {
       mockPrefersReducedMotion(false);
       mockAnimationFrame();
