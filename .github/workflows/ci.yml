@@ -63,21 +63,30 @@ jobs:
       - name: Check action pinning
         run: npx --no-install np-check-action-pinning
 
+      # A manual run can stand in for a push run at the deploy gate, so it
+      # audits everything since main's last green push run, never less.
+      - name: Find the last green push run
+        id: green-push
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          git cat-file -e "${sha:?no successful push run of ci.yml on main to audit from}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
       - name: Lint
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
+          GREEN_PUSH_SHA: ${{ steps.green-push.outputs.sha }}
         run: |
           npm run lint:static
           if [ "$EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE_SHA"
           elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            # A manual run can stand in for a push run at the deploy gate, so it
-            # audits everything since main's last green push run, never less.
-            BASE=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
-            git cat-file -e "${BASE:?no successful push run of ci.yml on main to audit from}"
+            BASE="$GREEN_PUSH_SHA"
           else
             BASE="$PUSH_BEFORE_SHA"
           fi

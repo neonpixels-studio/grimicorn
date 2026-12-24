@@ -11,24 +11,40 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { readWorkflowJob } from "./helpers/workflow-job";
 
-// Runs ci.yml's Lint step script with stubbed tools to see which commit
-// `fallow audit` compares against on each event.
+// Runs the ci.yml step scripts that choose what `fallow audit` compares against,
+// with the external tools stubbed.
 const workflow = readFileSync(
   resolve(process.cwd(), ".github/workflows/ci.yml"),
   "utf8",
 );
-const LINT_SCRIPT_PATTERN =
-  /- name: Lint\r?\n[\s\S]*?run: \|\r?\n([\s\S]*?)(?=\r?\n\r?\n {6}- name:)/;
-const lintScript = readWorkflowJob(workflow, "ci").match(
-  LINT_SCRIPT_PATTERN,
-)?.[1];
+const job = readWorkflowJob(workflow, "ci");
+
+function readStep(name: string) {
+  const step = job
+    .split(/^ {6}- /m)
+    .find((block) => block.startsWith(`name: ${name}\n`));
+  expect(step).toBeDefined();
+  return step!;
+}
+
+function readScript(name: string) {
+  return readStep(name).split("run: |\n")[1];
+}
 
 const stubDirectory = mkdtempSync(join(tmpdir(), "ci-audit-base-"));
+// The gh stub only answers the query for main's last successful push run.
 const STUBS = {
   npm: "exit 0",
-  git: "exit 0",
   npx: 'echo "$*"',
-  gh: 'echo "$STUB_GREEN_SHA"',
+  git: 'exit "${STUB_GIT_STATUS:-0}"',
+  gh: [
+    'case "$2" in',
+    '  *"workflows/ci.yml/runs?branch=main&event=push&status=success&"*) ;;',
+    "  *) exit 2 ;;",
+    "esac",
+    'echo "$STUB_GREEN_SHA"',
+    'exit "${STUB_GH_STATUS:-0}"',
+  ].join("\n"),
 };
 Object.entries(STUBS).forEach(([name, body]) => {
   const path = join(stubDirectory, name);
@@ -40,19 +56,12 @@ afterAll(() => {
   rmSync(stubDirectory, { recursive: true, force: true });
 });
 
-function runLint(env: Record<string, string>) {
-  expect(lintScript).toBeDefined();
-  return spawnSync("bash", ["-eo", "pipefail", "-c", lintScript!], {
+function runScript(name: string, env: Record<string, string>) {
+  return spawnSync("bash", ["-eo", "pipefail", "-c", readScript(name)], {
     env: { PATH: `${stubDirectory}:${process.env.PATH}`, ...env },
     encoding: "utf8",
   });
 }
-
-const SHAS = {
-  PR_BASE_SHA: "pull-request-base",
-  PUSH_BEFORE_SHA: "push-before",
-  STUB_GREEN_SHA: "last-green-push",
-};
 
 describe("ci.yml fallow audit base", () => {
   it.each([
@@ -60,18 +69,50 @@ describe("ci.yml fallow audit base", () => {
     ["push", "push-before"],
     ["workflow_dispatch", "last-green-push"],
   ])("audits a %s run from %s", (event, base) => {
-    const result = runLint({ ...SHAS, EVENT_NAME: event });
+    const result = runScript("Lint", {
+      EVENT_NAME: event,
+      PR_BASE_SHA: "pull-request-base",
+      PUSH_BEFORE_SHA: "push-before",
+      GREEN_PUSH_SHA: "last-green-push",
+    });
     expect(result.status).toBe(0);
     expect(result.stdout.trim()).toBe(`fallow audit --base ${base}`);
   });
 
-  it("fails a manual run when there is no green push run to audit from", () => {
-    const result = runLint({
-      ...SHAS,
-      STUB_GREEN_SHA: "",
-      EVENT_NAME: "workflow_dispatch",
+  it("feeds Lint from the lookup, which only runs on manual runs", () => {
+    const lookup = readStep("Find the last green push run");
+    expect(lookup).toContain("id: green-push");
+    expect(lookup).toContain("if: github.event_name == 'workflow_dispatch'");
+    expect(readStep("Lint")).toContain(
+      "GREEN_PUSH_SHA: ${{ steps.green-push.outputs.sha }}",
+    );
+  });
+
+  function runLookup(env: Record<string, string>) {
+    const output = join(stubDirectory, "github-output");
+    writeFileSync(output, "");
+    const result = runScript("Find the last green push run", {
+      STUB_GREEN_SHA: "last-green-push",
+      GITHUB_OUTPUT: output,
+      ...env,
     });
+    return { status: result.status, output: readFileSync(output, "utf8") };
+  }
+
+  it("outputs the last green push commit", () => {
+    expect(runLookup({})).toEqual({
+      status: 0,
+      output: "sha=last-green-push\n",
+    });
+  });
+
+  it.each([
+    ["there is no green push run", { STUB_GREEN_SHA: "" }],
+    ["the commit is not in the checkout", { STUB_GIT_STATUS: "1" }],
+    ["the API call fails", { STUB_GH_STATUS: "1" }],
+  ])("fails when %s", (_reason, env) => {
+    const result = runLookup(env);
     expect(result.status).not.toBe(0);
-    expect(result.stdout).not.toContain("fallow audit");
+    expect(result.output).toBe("");
   });
 });
