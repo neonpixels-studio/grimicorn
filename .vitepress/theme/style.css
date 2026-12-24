@@ -16,6 +16,20 @@
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* The one definition of "hold still", shared by the OS reduced-motion
+   preference and the visitor's pause control (.gx-paused on the page root), so
+   the two static states cannot drift. :where() keeps the paused selector at the
+   same specificity as the reduced-motion one. */
+@custom-variant motion-still {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+
+  &:where(.gx-paused *) {
+    @slot;
+  }
+}
+
 /* Single source of truth for the brand rainbow gradient, hoisted out of the
    templates that paint it (wordmark, dividers, CTA buttons, 404 numeral, and
    .colorful-btn below) so the spectrum can't drift between them. --gx-rainbow
@@ -195,42 +209,49 @@ body {
 }
 
 /* Accessibility guard: freeze the always-on hero/terminal/404 animations at
-   a static, non-distracting state for visitors who have asked their OS for
-   reduced motion, instead of leaving them looping indefinitely. The
-   cursor-linked parallax on the hero/portrait images can't be neutralized by
-   CSS alone (it's applied as an inline transform by JS on every animation
-   frame) — GrimicornPage.vue mirrors this same guard with its own
-   `prefers-reduced-motion` matchMedia check. */
-@media (prefers-reduced-motion: reduce) {
-  .animate-rainbow-pan,
-  .animate-glow-pulse,
-  .animate-blink,
-  .animate-dot {
+   a static, non-distracting state (the motion-still variant above), instead of
+   leaving them looping indefinitely. The cursor-linked parallax on the
+   hero/portrait images can't be neutralized by CSS alone (it's applied as an
+   inline transform by JS on every animation frame) — GrimicornPage.vue mirrors
+   the reduced-motion half with its own matchMedia check. */
+.animate-rainbow-pan,
+.animate-glow-pulse,
+.animate-blink,
+.animate-dot {
+  @variant motion-still {
     animation: none;
   }
+}
 
-  .animate-glow-pulse {
+.animate-glow-pulse {
+  @variant motion-still {
     opacity: 0.4;
   }
+}
 
-  .animate-blink {
+.animate-blink {
+  @variant motion-still {
     opacity: 1;
   }
+}
 
-  .animate-dot {
+.animate-dot {
+  @variant motion-still {
     box-shadow: none;
   }
+}
 
-  /* Fade only: no slide, and the offset is pinned (keeping the -50% centering)
-     so the toast doesn't snap 10px down at full opacity when it hides. */
+/* Fade only: no slide, and the offset is pinned (keeping the -50% centering)
+   so the toast doesn't snap 10px down at full opacity when it hides. */
+@media (prefers-reduced-motion: reduce) {
   .rave-toast {
     transition: opacity 0.35s ease;
     translate: -50% 0;
   }
 }
 
-/* After the reduced-motion block above: the static glow opacity must still beat
-   .animate-glow-pulse's reduced-motion opacity, as the inline style did. */
+/* After the motion-still rules above: the static glow opacity must still beat
+   .animate-glow-pulse's motion-still opacity, as the inline style did. */
 .glow-hero {
   opacity: 0.32;
 }
@@ -307,14 +328,11 @@ main[tabindex="-1"]:focus {
   animation-iteration-count: infinite;
 }
 
-/* Must come after .colorful-btn:hover above, not inside the earlier
-   reduced-motion block: this selector carries the same specificity as the
-   hover rule it resets, so with equal specificity the cascade falls back to
-   source order and an earlier declaration would lose to the later one
-   regardless of the @media wrapper. Placing the guard after the rule it
-   overrides is what makes the reset actually win. */
-@media (prefers-reduced-motion: reduce) {
-  .colorful-btn:hover {
+/* Must come after .colorful-btn:hover above: the motion-still selectors carry
+   the same specificity as the hover rule they reset, so the cascade falls back
+   to source order and an earlier reset would lose to it. */
+.colorful-btn:hover {
+  @variant motion-still {
     animation: none;
   }
 }

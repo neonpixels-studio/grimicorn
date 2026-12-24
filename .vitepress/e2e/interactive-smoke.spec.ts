@@ -24,7 +24,7 @@ const KONAMI_SEQUENCE = [
 // Mirrors PAUSE_CONTROL_REMOVED_ANNOUNCEMENT in GrimicornPage.vue: the live-region
 // message that must appear once focus is redirected off the removed pause control.
 const PAUSE_CONTROL_REMOVED_ANNOUNCEMENT =
-  "Live updates stopped, so the pause control was removed. Focus moved to the terminal window title.";
+  "Animations stopped, so the pause control was removed. Focus moved to the terminal window title.";
 
 // The page-wide filter rave mode applies to the root container. Asserting the
 // rendered effect (not just aria state) proves the toggle's side effects ran
@@ -61,7 +61,7 @@ function translateXPixels(transform: string) {
 // before a test fires keys or moves the cursor.
 function waitForHydration(page: Page) {
   return expect(
-    page.getByRole("button", { name: "pause live updates" }),
+    page.getByRole("button", { name: "pause animations" }),
   ).toBeVisible();
 }
 
@@ -145,7 +145,7 @@ test("hiding the focused pause control via reduced motion redirects and announce
   await page.goto("/");
 
   const pauseControl = page.getByRole("button", {
-    name: "pause live updates",
+    name: "pause animations",
   });
   await expect(pauseControl).toBeVisible();
 

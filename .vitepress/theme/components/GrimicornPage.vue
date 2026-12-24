@@ -66,7 +66,7 @@ const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
 // window-chrome title. Without this, screen-reader users hear focus jump to an
 // unrelated element with no explanation for why.
 const PAUSE_CONTROL_REMOVED_ANNOUNCEMENT =
-  "Live updates stopped, so the pause control was removed. Focus moved to the terminal window title.";
+  "Animations stopped, so the pause control was removed. Focus moved to the terminal window title.";
 
 // The two auto-advancing content swaps (tagline rotation and chaos.log stream)
 // are themselves auto-updating motion (WCAG 2.2.2 Pause, Stop, Hide), so their
@@ -129,7 +129,7 @@ const rainbowDur = ref("7s");
 const glowDur = ref("3.5s");
 const pageFilter = ref("none");
 // Visitor-driven WCAG 2.2.2 pause state for the auto-advancing tagline/log
-// stream, independent of the OS reduced-motion preference — either one holding
+// stream and the looping CSS animations (.gx-paused in style.css), independent of the OS reduced-motion preference — either one holding
 // keeps the stream frozen (see resolveContentTimers).
 const contentPaused = ref(false);
 // Whether the stream is able to auto-advance at all — true only when the OS
@@ -542,6 +542,7 @@ onUnmounted(() => {
   <div
     ref="pageRef"
     class="gx-page bg-bg text-fg relative min-h-screen overflow-hidden font-mono"
+    :class="{ 'gx-paused': contentPaused }"
   >
     <!-- ambient glow -->
     <div
@@ -716,7 +717,7 @@ onUnmounted(() => {
                 :aria-pressed="contentPaused"
                 @click="toggleContentPaused"
               >
-                pause live updates
+                pause animations
               </button>
             </div>
 

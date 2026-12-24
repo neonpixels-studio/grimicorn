@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test";
 // no pointer-capability media features, so overflow, the collapsed nav, and the
 // touch gate on the parallax loop can only be checked here.
 
-const PAUSE_TOGGLE_NAME = "pause live updates";
+const PAUSE_TOGGLE_NAME = "pause animations";
 const HERO_SELECTOR = 'img[alt="Grimicorn — skeletal rainbow unicorn"]';
 // Matches HERO_PARALLAX.scale in GrimicornPage.vue.
 const HERO_REST_TRANSFORM = "scale(1.06)";

@@ -99,7 +99,7 @@ test("Global Privacy Control suppresses the banner and the footer link", async (
   });
   await page.goto("/", { waitUntil: "networkidle" });
   // Hydration is done once the pause toggle responds; only then is "hidden" proof.
-  const pauseToggle = page.getByRole("button", { name: "pause live updates" });
+  const pauseToggle = page.getByRole("button", { name: "pause animations" });
   await pauseToggle.click();
   await expect(pauseToggle).toHaveAttribute("aria-pressed", "true");
 

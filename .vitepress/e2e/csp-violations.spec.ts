@@ -69,7 +69,7 @@ test("no policy violation on the home page, after accepting analytics or trigger
   const violations = await collectViolations(page);
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(
-    page.getByRole("button", { name: "pause live updates" }),
+    page.getByRole("button", { name: "pause animations" }),
   ).toBeVisible();
 
   const banner = page.getByRole("region", { name: "analytics" });

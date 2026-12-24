@@ -20,7 +20,7 @@ const EMULATION_BROWSERS = ["chromium", "firefox"];
 const TRANSPARENT_COLOR = "rgba(0, 0, 0, 0)";
 
 // The pause toggle is the page's `.colorful-btn.pause-toggle`.
-const PAUSE_TOGGLE_NAME = "pause live updates";
+const PAUSE_TOGGLE_NAME = "pause animations";
 
 // The unknown route is served the generated 404.html (see serve-dist.mjs).
 const NOT_FOUND_PATH = "/forced-colors-missing-page";
