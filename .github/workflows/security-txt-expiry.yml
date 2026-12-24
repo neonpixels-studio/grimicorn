@@ -1,8 +1,8 @@
 name: security.txt expiry reminder
 
 # Weekly, Mondays 13:00 UTC. The Expires date in security.txt is checked here
-# instead of in the unit tests so an approaching expiry never blocks a deploy
-# (netlify.toml runs the tests as part of every build).
+# instead of in the unit tests so an approaching expiry never turns the ci job
+# in .github/workflows/ci.yml, which runs those tests, red.
 on:
   schedule:
     - cron: "0 13 * * 1"
