@@ -10,9 +10,9 @@ describe("schedule-health job in ci.yml", () => {
   const workflow = readFileSync(CI_WORKFLOW_PATH, "utf8");
   const job = workflow.match(SCHEDULE_HEALTH_JOB_PATTERN)?.[1];
 
-  it("exists and runs only on push events", () => {
+  it("exists and runs on every event except pull requests", () => {
     expect(job).toBeDefined();
-    expect(job).toMatch(/if: github\.event_name == 'push'/);
+    expect(job).toMatch(/if: github\.event_name != 'pull_request'/);
   });
 
   it("reads the state of security.yml from the workflows API", () => {

@@ -19,18 +19,36 @@ permissions:
   contents: read
 
 jobs:
-  # Decides whether main needs a deploy (skips when the live deploy was built
-  # from main's commit; a manual run always deploys), calls the build hook, and
-  # verifies the deploy. It only runs on main and files its own failure issue.
-  deploy:
+  # Skips a scheduled run when the live deploy was built from main's commit (a
+  # manual run always deploys), and requires the newest push or manual run of
+  # ci.yml for that commit to have succeeded. It only runs on main.
+  decide:
     if: ${{ inputs.verify_deploy_id == '' }}
-    uses: neonpixels-studio/packages/.github/workflows/production-deploy.yml@65ce74bd3278bed9355f7d4da731d997550e024f # 2026-12-18 main
+    uses: neonpixels-studio/packages/.github/workflows/production-deploy-decide.yml@c1df6f3b54e476008c61413c1081220b9b1b003c # 2026-12-22 main
     permissions:
       contents: read
       actions: read
+    with:
+      scripts-version: 0.12.0
+      require-ci-workflow: ci.yml
+    secrets:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+
+  # Calls the build hook and verifies the deploy. A failed decide job (red,
+  # cancelled or unfinished CI included) still runs this call: it deploys
+  # nothing and files the deploy failure issue.
+  deploy:
+    needs: decide
+    if: ${{ !cancelled() && inputs.verify_deploy_id == '' && (needs.decide.result != 'success' || needs.decide.outputs.skip == 'false') }}
+    uses: neonpixels-studio/packages/.github/workflows/production-deploy-trigger.yml@c1df6f3b54e476008c61413c1081220b9b1b003c # 2026-12-22 main
+    permissions:
+      contents: read
       issues: write
     with:
       scripts-version: 0.12.0
+      expected-sha: ${{ needs.decide.outputs.sha }}
+      pre-deploy-result: ${{ needs.decide.result }}
     secrets:
       NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
