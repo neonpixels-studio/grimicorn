@@ -16,6 +16,12 @@ const HEADERS_FILENAME = "_headers";
 const INLINE_SCRIPT = "console.log(1)";
 const NESTED_INLINE_SCRIPT = "console.log(2)";
 const INLINE_STYLE = "body{margin:0}";
+const GOOGLE_TAG_MANAGER_ORIGIN = "https://www.googletagmanager.com";
+const GOOGLE_ANALYTICS_ORIGINS = [
+  "https://www.google-analytics.com",
+  "https://*.google-analytics.com",
+  "https://*.analytics.google.com",
+];
 const GOOGLE_SIGNALS_ORIGIN = "https://www.google.com";
 const INGEST_ORIGIN = "https://o0.ingest.us.sentry.io";
 const DSN = "https://publickey@o0.ingest.us.sentry.io/1";
@@ -173,9 +179,7 @@ describe("buildEnd on a build with the Sentry DSN", () => {
     const lines = await buildProductionSite();
     const sources = parsePolicy(headerValues(lines, CSP_HEADER)[0]);
     expect(sources.get("connect-src")).toContain(INGEST_ORIGIN);
-    expect(sources.get("script-src")).toContain(
-      "https://www.googletagmanager.com",
-    );
+    expect(sources.get("script-src")).toContain(GOOGLE_TAG_MANAGER_ORIGIN);
     expect(sources.get("img-src")).toContain("data:");
     expect(sources.get("font-src")).toEqual(["'self'"]);
   });
@@ -209,22 +213,31 @@ describe("buildEnd on a build with the Sentry DSN", () => {
     expect(withoutHashes("style-src")).toEqual(["'self'"]);
     expect(withoutHashes("script-src")).toEqual([
       "'self'",
-      "https://www.googletagmanager.com",
+      GOOGLE_TAG_MANAGER_ORIGIN,
     ]);
     expect(sources.get("img-src")).toEqual([
       "'self'",
+      GOOGLE_TAG_MANAGER_ORIGIN,
+      ...GOOGLE_ANALYTICS_ORIGINS,
       "data:",
-      "https://www.googletagmanager.com",
-      "https://www.google-analytics.com",
     ]);
     expect(sources.get("connect-src")).toEqual([
       "'self'",
-      "https://www.googletagmanager.com",
-      "https://www.google-analytics.com",
-      "https://region1.google-analytics.com",
+      GOOGLE_TAG_MANAGER_ORIGIN,
+      ...GOOGLE_ANALYTICS_ORIGINS,
       GOOGLE_SIGNALS_ORIGIN,
       INGEST_ORIGIN,
     ]);
+  });
+
+  it("keeps www.google.com out of every directive but connect-src", async () => {
+    const lines = await buildProductionSite();
+    const directivesWithSignals = [
+      ...parsePolicy(headerValues(lines, CSP_HEADER)[0]),
+    ]
+      .filter(([, sources]) => sources.includes(GOOGLE_SIGNALS_ORIGIN))
+      .map(([directiveName]) => directiveName);
+    expect(directivesWithSignals).toEqual(["connect-src"]);
   });
 });
 
@@ -238,6 +251,16 @@ describe("buildEnd on a build without the Sentry DSN", () => {
     expect(written).not.toContain(REPORTING_ENDPOINTS_HEADER);
     expect(written).not.toContain("report-uri");
     expect(written).not.toContain("report-to");
+  });
+
+  it("allows the analytics origins on a production build", async () => {
+    const dir = makeFixtureSite();
+    await runBuildEnd(dir, { dsn: "", context: "production" });
+    const sources = parsePolicy(
+      headerValues(readHeaderLines(dir), CSP_HEADER)[0],
+    );
+    expect(sources.get("script-src")).toContain(GOOGLE_TAG_MANAGER_ORIGIN);
+    expect(sources.get("connect-src")).toContain(GOOGLE_SIGNALS_ORIGIN);
   });
 
   it("stays first-party: no analytics and no ingest origin", async () => {
@@ -293,7 +316,7 @@ describe("buildEnd failure paths", () => {
 });
 
 describe("buildCspDirectives", () => {
-  it("is first-party only without analytics or an ingest origin", () => {
+  it("lists no third-party origin without an ingest origin", () => {
     expect(buildCspDirectives()).toEqual({
       "script-src": ["'self'"],
       "font-src": ["'self'"],
@@ -303,37 +326,9 @@ describe("buildCspDirectives", () => {
   });
 
   it("adds the ingest origin to connect-src only", () => {
-    const directives = buildCspDirectives(false, INGEST_ORIGIN);
+    const directives = buildCspDirectives(INGEST_ORIGIN);
     expect(directives["connect-src"]).toContain(INGEST_ORIGIN);
     expect(directives["script-src"]).not.toContain(INGEST_ORIGIN);
-  });
-
-  it("adds the Google Analytics origins when analytics ships", () => {
-    const directives = buildCspDirectives(true);
-    expect(directives["script-src"]).toContain(
-      "https://www.googletagmanager.com",
-    );
-    expect(directives["connect-src"]).toContain(
-      "https://region1.google-analytics.com",
-    );
-    expect(directives["connect-src"]).toContain(GOOGLE_SIGNALS_ORIGIN);
-    expect(directives["img-src"]).toContain("https://www.google-analytics.com");
-  });
-
-  it("keeps www.google.com out of every directive but connect-src", () => {
-    const otherDirectives = Object.entries(buildCspDirectives(true)).filter(
-      ([directiveName]) => directiveName !== "connect-src",
-    );
-    expect(otherDirectives.length).toBeGreaterThan(0);
-    for (const [, sources] of otherDirectives) {
-      expect(sources).not.toContain(GOOGLE_SIGNALS_ORIGIN);
-    }
-  });
-
-  it("omits www.google.com when analytics does not ship", () => {
-    expect(buildCspDirectives(false)["connect-src"]).not.toContain(
-      GOOGLE_SIGNALS_ORIGIN,
-    );
   });
 });
 

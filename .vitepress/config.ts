@@ -29,13 +29,14 @@ const VITE_ENV_DIR = ".vitepress";
 // Google Analytics (GA4) measurement ID. This is the one deliberate third-party
 // integration on an otherwise first-party site: the gtag loader is fetched from
 // googletagmanager.com and measurement beacons go to google-analytics.com, which
-// is why headers.ts widens script-src/connect-src/img-src to those origins.
+// is why buildEnd passes `analytics` to writeHeadersFile, which widens
+// script-src/connect-src/img-src to those origins.
 const GA_MEASUREMENT_ID = "G-0R2LBBYFB7";
 // GA loads only on the Netlify production deploy. Netlify sets CONTEXT to
 // "production" for the live site and to "deploy-preview"/"branch-deploy"
 // otherwise; it is unset in `vitepress dev` and a bare local build. Gating on it
 // keeps dev, preview, and branch traffic out of the GA property. When disabled,
-// buildEnd tells headers.ts to omit the Google origins too, so every
+// buildEnd turns the package's `analytics` option off too, so every
 // non-production build stays strictly first-party.
 const ANALYTICS_ENABLED = process.env.CONTEXT === "production";
 // Sentry is gated on its own values rather than CONTEXT: they exist only in
@@ -447,7 +448,8 @@ export default defineConfig({
   },
   async buildEnd(siteConfig: SiteConfig) {
     const { scriptHashes } = await writeHeadersFile(siteConfig.outDir, {
-      directives: buildCspDirectives(ANALYTICS_ENABLED, SENTRY_INGEST_ORIGIN),
+      directives: buildCspDirectives(SENTRY_INGEST_ORIGIN),
+      analytics: ANALYTICS_ENABLED,
       // Only the Sentry DSN builds (production) carry an endpoint; the rest report nothing.
       ...(CSP_VIOLATION_REPORT_ENDPOINT
         ? { reportEndpoint: CSP_VIOLATION_REPORT_ENDPOINT }
