@@ -26,7 +26,7 @@ interface PageLastmod {
 
 export const PAGE_LASTMOD: Record<string, PageLastmod> = {
   "/": {
-    lastmod: "2026-12-18",
+    lastmod: "2026-12-23",
     sources: [
       "index.md",
       ".vitepress/theme/components/GrimicornPage.vue",
@@ -34,7 +34,7 @@ export const PAGE_LASTMOD: Record<string, PageLastmod> = {
       ".vitepress/theme/constants.ts",
     ],
     sourceHash:
-      "382fe455cd997b3aa5c005bfdd5bb8a369b247e990d636be978bc65c77a65d70",
+      "2826713e7087995262ab91e519242b52e2f62c1e693173fd515d2f154b101124",
   },
   [PRIVACY_PAGE_PATH]: {
     lastmod: "2026-12-23",

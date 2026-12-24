@@ -118,7 +118,7 @@ function getLogCount(wrapper: GrimicornWrapper) {
 // Mirrors PAUSE_CONTROL_REMOVED_ANNOUNCEMENT in the component: the message the
 // live region must carry once focus is redirected off the removed control.
 const PAUSE_CONTROL_REMOVED_ANNOUNCEMENT =
-  "Live updates stopped, so the pause control was removed. Focus moved to the terminal window title.";
+  "Animations stopped, so the pause control was removed. Focus moved to the terminal window title.";
 
 const REDUCED_MOTION_MEDIA_QUERY = "(prefers-reduced-motion: reduce)";
 // Mirrors FINE_POINTER_QUERY in the component: gates the parallax loop on
@@ -1662,7 +1662,7 @@ describe("GrimicornPage", () => {
 
       const pauseButton = findPauseButton(wrapper);
       expect(pauseButton.exists()).toBe(true);
-      expect(pauseButton.text()).toBe("pause live updates");
+      expect(pauseButton.text()).toBe("pause animations");
       expect(pauseButton.attributes("aria-pressed")).toBe("false");
 
       wrapper.unmount();
@@ -1705,15 +1705,52 @@ describe("GrimicornPage", () => {
       expect(pauseButton.exists()).toBe(true);
       // A stable label carries the affordance; aria-pressed alone carries the
       // on/off state (mirroring the rave toggle), so the two never contradict.
-      expect(pauseButton.text()).toBe("pause live updates");
+      expect(pauseButton.text()).toBe("pause animations");
       expect(pauseButton.attributes("aria-pressed")).toBe("false");
 
       await pauseButton.trigger("click");
       expect(pauseButton.attributes("aria-pressed")).toBe("true");
-      expect(pauseButton.text()).toBe("pause live updates");
+      expect(pauseButton.text()).toBe("pause animations");
 
       await pauseButton.trigger("click");
       expect(pauseButton.attributes("aria-pressed")).toBe("false");
+
+      wrapper.unmount();
+    });
+
+    it("marks the page root as paused only while the control is pressed", async () => {
+      mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.classes()).not.toContain("gx-paused");
+
+      await findPauseButton(wrapper).trigger("click");
+      expect(wrapper.classes()).toContain("gx-paused");
+
+      await findPauseButton(wrapper).trigger("click");
+      expect(wrapper.classes()).not.toContain("gx-paused");
+
+      wrapper.unmount();
+    });
+
+    it("stops the parallax loop while paused, even if the pointer turns fine", async () => {
+      const { finePointerQuery } = mockMatchMedia();
+      const { requestAnimationFrameSpy, cancelAnimationFrameSpy } =
+        mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      await findPauseButton(wrapper).trigger("click");
+      expect(cancelAnimationFrameSpy).toHaveBeenCalled();
+      requestAnimationFrameSpy.mockClear();
+
+      finePointerQuery.setMatches(false);
+      finePointerQuery.setMatches(true);
+      expect(requestAnimationFrameSpy).not.toHaveBeenCalled();
+
+      await findPauseButton(wrapper).trigger("click");
+      expect(requestAnimationFrameSpy).toHaveBeenCalled();
 
       wrapper.unmount();
     });

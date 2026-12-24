@@ -232,12 +232,12 @@ describe("skip link focus reveal", () => {
 
 // .colorful-btn:hover sets its own independent `animation-name: gx-rainbow-pan`
 // (infinite) rather than relying on the `.animate-rainbow-pan` class the
-// reduced-motion block already silences, so hovering it kept spinning the
-// rainbow forever for prefers-reduced-motion visitors until reset here too.
+// motion-still rules already silence, so hovering it kept spinning the rainbow
+// forever for prefers-reduced-motion visitors until reset here too.
 //
 // The reset selector (`.colorful-btn:hover`) carries the exact same
 // specificity as the base hover rule it's meant to override, so wrapping it
-// in `@media` alone isn't enough — with equal specificity the cascade falls
+// in the motion-still variant alone isn't enough — with equal specificity the cascade falls
 // back to source order, and a guard declared *before* the base rule would
 // still lose to it. This test checks placement, not just presence, so a
 // guard that exists but is ordered before the base rule (and therefore
@@ -248,26 +248,16 @@ describe("reduced motion guards", () => {
   // CSS (see stripComments).
   const cssWithoutComments = stripComments(readStyleCss());
 
-  // Anchored on the preceding `{`, `}`, `,` (a grouped selector list), or
-  // start of file, so a future compound selector ending in
+  // Anchored by lookbehind on a preceding `{`, `}`, `,` (a grouped selector
+  // list), or start of file, so a future compound selector ending in
   // `.colorful-btn:hover` (e.g. some `.foo .colorful-btn:hover` override)
   // can't be mistaken for one of these two top-level rules. No `m` flag: with
   // it, `^` matches at every line start, which would treat an indented
-  // continuation line as "start of file" and defeat the anchor (see the
-  // `.colorful-btn:focus-visible` enclosure test below for the same hazard).
+  // continuation line as "start of file" and defeat the anchor.
   const HOVER_RULE_PATTERN =
-    /(?:^|\}|\{|,)\s*\.colorful-btn:hover\s*\{([^}]*)\}/g;
+    /(?<=(?:^|[{},])\s*)\.colorful-btn:hover\s*\{([^}]*)\}/g;
 
-  // The anchor alternation `(?:^|\}|\{)` can consume a real preceding brace
-  // (e.g. the @media block's own opening `{` when the rule is the block's
-  // first declaration) as part of the match. Land on the selector itself, not
-  // that consumed prefix, so index-based ordering/depth math below isn't off
-  // by one — mirrors the `.colorful-btn:focus-visible` enclosure check above.
-  function selectorStart(match: RegExpMatchArray) {
-    return match.index! + match[0].indexOf(".colorful-btn:hover");
-  }
-
-  it("orders the colorful-btn hover reduced-motion guard after the base hover rule so it wins the cascade", () => {
+  it("orders the colorful-btn hover motion-still guard after the base hover rule so it wins the cascade", () => {
     const hoverRuleMatches = [
       ...cssWithoutComments.matchAll(HOVER_RULE_PATTERN),
     ];
@@ -288,45 +278,55 @@ describe("reduced motion guards", () => {
     ).toBeDefined();
     expect(
       guardRule,
-      ".colorful-btn:hover reduced-motion reset (animation: none) not found",
+      ".colorful-btn:hover motion-still reset (animation: none) not found",
     ).toBeDefined();
 
-    const baseHoverStart = selectorStart(baseHoverRule!);
-    const guardStart = selectorStart(guardRule!);
+    const baseHoverStart = baseHoverRule!.index!;
+    const guardStart = guardRule!.index!;
 
     expect(
       guardStart,
-      "the reduced-motion guard must be declared after the base .colorful-btn:hover rule — equal specificity means an earlier guard loses the cascade regardless of the @media wrapper",
+      "the motion-still guard must be declared after the base .colorful-btn:hover rule — equal specificity means an earlier guard loses the cascade",
     ).toBeGreaterThan(baseHoverStart);
 
-    // Whitespace-insensitive, unlike a literal lastIndexOf on the exact
-    // source string, so a formatter change to the query's internal spacing
-    // (e.g. `prefers-reduced-motion:reduce`) can't fail this for a reason
-    // unrelated to the cascade bug it guards.
-    const beforeGuard = cssWithoutComments.slice(0, guardStart);
-    const mediaQueryMatches = [
-      ...beforeGuard.matchAll(
-        /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/g,
-      ),
-    ];
-    const lastMediaQueryMatch = mediaQueryMatches.at(-1);
-    expect(
-      lastMediaQueryMatch,
-      "guard rule is not preceded by a prefers-reduced-motion media query",
-    ).toBeDefined();
-    const mediaQueryStart = lastMediaQueryMatch!.index!;
+    expect(stripWhitespace(guardRule![1])).toContain("@variantmotion-still{");
+  });
+});
 
-    const betweenMediaAndGuard = cssWithoutComments.slice(
-      mediaQueryStart,
-      guardStart,
+// The visitor's pause control and the OS preference must land on the same
+// static state, so both are declared once: the motion-still variant holds the
+// two conditions, and each looping rule opts into it. Computed styles are
+// covered in a real browser by e2e/pause-animations.spec.ts.
+describe("motion-still variant", () => {
+  const css = stripComments(readStyleCss());
+
+  it("applies under reduced motion and under the paused page root", () => {
+    const open = css.match(/@custom-variant\s+motion-still\s*\{/);
+    expect(open, "motion-still variant not found").not.toBeNull();
+    const openBraceIndex = open!.index! + open![0].length - 1;
+    const variant = stripWhitespace(
+      extractBracedBlock(css, openBraceIndex).content,
     );
-    const openBraceDepth =
-      countOccurrences(betweenMediaAndGuard, "{") -
-      countOccurrences(betweenMediaAndGuard, "}");
-    expect(
-      openBraceDepth,
-      "guard rule must still be inside an open prefers-reduced-motion block, not after it closed",
-    ).toBe(1);
+    expect(variant).toContain("@media(prefers-reduced-motion:reduce){@slot;}");
+    expect(variant).toContain("&:where(.gx-paused*){@slot;}");
+  });
+
+  it("is the only route that stops the looping animations", () => {
+    const stripped = stripWhitespace(css);
+    expect(stripped).toContain(
+      ".animate-rainbow-pan,.animate-glow-pulse,.animate-blink,.animate-dot{@variantmotion-still{animation:none;}}",
+    );
+    expect(countOccurrences(stripped, "animation:none")).toBe(2);
+  });
+
+  it.each([
+    [".animate-glow-pulse", "opacity:0.4;"],
+    [".animate-blink", "opacity:1;"],
+    [".animate-dot", "box-shadow:none;"],
+  ])("gives %s its static paint", (selector, declaration) => {
+    expect(stripWhitespace(css)).toContain(
+      `${selector}{@variantmotion-still{${declaration}}}`,
+    );
   });
 });
 
@@ -830,8 +830,7 @@ describe("forced-colors gradient-text fallback", () => {
       "base .colorful-btn:hover rule declaring color:transparent not found",
     ).toBeGreaterThan(0);
     // Land on the selector itself, not the anchor alternation's consumed
-    // prefix (`}`/`{`/`,` plus whitespace) — same hazard the sibling
-    // `reduced motion guards` describe's selectorStart guards against.
+    // prefix (`}`/`{`/`,` plus whitespace).
     const lastBaseHoverIndex = Math.max(
       ...baseHoverMatches.map(
         (match) => match.index! + match[0].indexOf(".colorful-btn:hover"),
