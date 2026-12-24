@@ -138,6 +138,7 @@ describe("weekly-production-deploy deploy job", () => {
     skip = "false",
     verifyDeployId = "",
     runCancelled = false,
+    ref = "refs/heads/main",
   }) {
     const expression = job.match(/^ {4}if: \$\{\{ (.+) \}\}\s*$/m)?.[1];
     expect(expression).toBeDefined();
@@ -145,12 +146,14 @@ describe("weekly-production-deploy deploy job", () => {
       "cancelled",
       "needs",
       "inputs",
+      "github",
       `return ${expression};`,
     );
     return evaluate(
       () => runCancelled,
       { decide: { result, outputs: { skip } } },
       { verify_deploy_id: verifyDeployId },
+      { ref },
     );
   }
 
@@ -175,8 +178,17 @@ describe("weekly-production-deploy deploy job", () => {
     expect(shouldDeploy({ skip: "true" })).toBe(false);
   });
 
-  it("still runs after a failed decision so the failure issue is filed", () => {
-    expect(shouldDeploy({ result: "failure", skip: "" })).toBe(true);
+  it.each(["failure", "cancelled"])(
+    "still runs after a %s decision so the failure issue is filed",
+    (result) => {
+      expect(shouldDeploy({ result, skip: "" })).toBe(true);
+    },
+  );
+
+  it("stays off refs other than main", () => {
+    expect(
+      shouldDeploy({ result: "skipped", skip: "", ref: "refs/heads/other" }),
+    ).toBe(false);
   });
 
   it("stays out of verify-only and cancelled runs", () => {

@@ -41,6 +41,10 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Manual runs look up the last green push run to pick the audit base.
+      actions: read
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,13 +68,16 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           npm run lint:static
           if [ "$EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE_SHA"
           elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            # No "before" commit on a manual run: audit the newest commit.
-            BASE="HEAD^"
+            # A manual run can stand in for a push run at the deploy gate, so it
+            # audits everything since main's last green push run, never less.
+            BASE=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+            git cat-file -e "${BASE:?no successful push run of ci.yml on main to audit from}"
           else
             BASE="$PUSH_BEFORE_SHA"
           fi
