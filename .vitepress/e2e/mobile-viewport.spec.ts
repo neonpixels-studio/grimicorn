@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { HERO_REST_TRANSFORM, HERO_SELECTOR } from "./hero-image";
 import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 
 // Real-browser coverage for the touch/phone layout, run only by the mobile-*
@@ -7,9 +8,6 @@ import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 // no pointer-capability media features, so overflow, the collapsed nav, and the
 // touch gate on the parallax loop can only be checked here.
 
-const HERO_SELECTOR = 'img[alt="Grimicorn — skeletal rainbow unicorn"]';
-// Matches HERO_PARALLAX.scale in GrimicornPage.vue.
-const HERO_REST_TRANSFORM = "scale(1.06)";
 // Frames to let the rAF loop run after a mouse move before asserting it did not
 // start. A loop that wrongly runs writes its first translate() on frame one.
 const FRAMES_TO_OBSERVE = 10;

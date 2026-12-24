@@ -1,4 +1,9 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import {
+  HERO_REST_TRANSFORM,
+  HERO_SELECTOR,
+  readTransform,
+} from "./hero-image";
 import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 
 // One real-browser smoke test covering the three interactive behaviors the
@@ -32,18 +37,10 @@ const PAUSE_CONTROL_REMOVED_ANNOUNCEMENT =
 // through hydrated JS.
 const RAVE_FILTER_PATTERN = /saturate\(1\.7\) contrast\(1\.08\)/;
 
-// The constant overzoom scale the hero rests at when no cursor-linked
-// translate/rotate applies — the exact pose reduced motion must land on.
-const HERO_REST_TRANSFORM = "scale(1.06)";
-
 // The parallax easing has to move the hero at least this far horizontally before
 // the cursor-linked transform counts as applied. Small, because a single frame of
 // 7%-per-frame easing toward a half-viewport offset already clears it.
 const MIN_PARALLAX_SHIFT_PIXELS = 1;
-
-function readTransform(image: Locator) {
-  return image.evaluate((element) => (element as HTMLElement).style.transform);
-}
 
 // Fails loud rather than returning 0 on an unrecognized format: a 0 would make the
 // parallax poll time out with "expected 0 to be greater than 1", hiding the real
@@ -175,7 +172,7 @@ test("cursor movement drives the hero parallax and reduced motion rests it", asy
   await page.goto("/");
   await waitForHydration(page);
 
-  const hero = page.locator('img[alt="Grimicorn — skeletal rainbow unicorn"]');
+  const hero = page.locator(HERO_SELECTOR);
 
   // The parallax maps the cursor's position within the viewport to the transform,
   // so derive the target from the viewport (not fixed pixels): the far right edge

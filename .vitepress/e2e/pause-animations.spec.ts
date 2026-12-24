@@ -1,12 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
+import {
+  HERO_REST_TRANSFORM,
+  HERO_SELECTOR,
+  readTransform,
+} from "./hero-image";
 import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 
 // Real-browser proof that the pause control stops the looping CSS animations
 // (WCAG 2.2.2). happy-dom never applies style.css, so only a computed-style read
 // can show the motion-still variant compiled and won the cascade.
-
-// The constant overzoom the hero rests at with no cursor-linked transform.
-const HERO_REST_STYLE = "transform: scale(1.06);";
 
 const ANIMATED_SELECTORS = [
   ".animate-rainbow-pan",
@@ -88,12 +90,12 @@ test("the pause control also rests the cursor parallax", async ({
   test.skip(isMobile, "the parallax loop is gated to fine hover pointers");
   await page.goto("/");
   const pauseToggle = page.getByRole("button", { name: PAUSE_TOGGLE_NAME });
-  const hero = page.locator('img[alt="Grimicorn — skeletal rainbow unicorn"]');
+  const hero = page.locator(HERO_SELECTOR);
   await expect(pauseToggle).toBeVisible();
 
   await pauseToggle.click();
   await page.mouse.move(0, 0);
-  await expect(hero).toHaveAttribute("style", HERO_REST_STYLE);
+  await expect.poll(() => readTransform(hero)).toBe(HERO_REST_TRANSFORM);
 
   await pauseToggle.click();
   await expect(hero).toHaveAttribute("style", /translate\(/);
