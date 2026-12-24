@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Lets a cancelled run on main be run again; the weekly deploy accepts it.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -17,7 +19,8 @@ jobs:
   # Fails loudly when GitHub has paused the weekly security.yml schedule for
   # inactivity (state "disabled_inactivity"); re-enable it from the Actions tab.
   schedule-health:
-    if: github.event_name == 'push'
+    # Also on manual runs: one can stand in for a push run at the deploy gate.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -38,6 +41,10 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Manual runs look up the last green push run to pick the audit base.
+      actions: read
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,15 +63,30 @@ jobs:
       - name: Check action pinning
         run: npx --no-install np-check-action-pinning
 
+      # A manual run can stand in for a push run at the deploy gate, so it
+      # audits everything since main's last green push run, never less.
+      - name: Find the last green push run
+        id: green-push
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          git cat-file -e "${sha:?no successful push run of ci.yml on main to audit from}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
       - name: Lint
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
+          GREEN_PUSH_SHA: ${{ steps.green-push.outputs.sha }}
         run: |
           npm run lint:static
           if [ "$EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE_SHA"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            BASE="$GREEN_PUSH_SHA"
           else
             BASE="$PUSH_BEFORE_SHA"
           fi

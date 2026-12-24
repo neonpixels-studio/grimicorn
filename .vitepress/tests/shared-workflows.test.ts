@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { PACKAGES_WORKFLOWS } from "./helpers/workflow-job";
+import { PACKAGES_WORKFLOWS, readWorkflowJob } from "./helpers/workflow-job";
 
 // Every call into the shared neonpixels-studio/packages workflows must run the
 // same reviewed commit and the same @neon-pixels/scripts release this repo has
@@ -68,9 +68,20 @@ describe("shared workflow pins", () => {
         "gitleaks.yml",
         "dependency-audit.yml",
         "lighthouse.yml",
-        "production-deploy.yml",
+        "production-deploy-decide.yml",
+        "production-deploy-trigger.yml",
       ]),
     );
+  });
+
+  it("gates the deploy decision on a successful ci.yml run", () => {
+    const source = readFileSync(
+      resolve(WORKFLOWS_DIR, "weekly-production-deploy.yml"),
+      "utf8",
+    );
+    const job = readWorkflowJob(source, "decide");
+    expect(job).toContain("/production-deploy-decide.yml@");
+    expect(job).toMatch(/^ {6}require-ci-workflow: ci\.yml$/m);
   });
 
   it.each(

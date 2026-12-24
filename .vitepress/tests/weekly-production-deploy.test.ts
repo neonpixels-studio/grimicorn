@@ -82,13 +82,35 @@ describe("weekly-production-deploy workflow", () => {
   });
 });
 
-describe("weekly-production-deploy deploy job", () => {
-  const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
-  const job = readWorkflowJob(workflow, "deploy");
+function readPermissions(job: string) {
+  const permissions = job.match(/permissions:\r?\n((?: {6}\S.*\r?\n)+)/)?.[1];
+  return permissions
+    ?.split("\n")
+    .filter(Boolean)
+    .map((line) => line.trim());
+}
 
-  it("calls the shared production deploy workflow", () => {
-    expect(job).toContain(`uses: ${PACKAGES_WORKFLOWS}/production-deploy.yml@`);
+describe("weekly-production-deploy decide job", () => {
+  const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
+  const job = readWorkflowJob(workflow, "decide");
+
+  it("calls the shared decide workflow", () => {
+    expect(job).toContain(
+      `uses: ${PACKAGES_WORKFLOWS}/production-deploy-decide.yml@`,
+    );
     expect(job).toMatch(/^ {6}scripts-version: \S+$/m);
+  });
+
+  it("requires a successful ci.yml run for the commit", () => {
+    expect(job).toMatch(/^ {6}require-ci-workflow: ci\.yml$/m);
+  });
+
+  it("names a CI workflow that exists and can be dispatched", () => {
+    const ciWorkflow = readFileSync(
+      resolve(process.cwd(), ".github/workflows/ci.yml"),
+      "utf8",
+    );
+    expect(ciWorkflow).toMatch(/^ {2}workflow_dispatch:/m);
   });
 
   it("is skipped when only verifying an existing deploy", () => {
@@ -96,13 +118,92 @@ describe("weekly-production-deploy deploy job", () => {
   });
 
   it("grants exactly the permissions the shared workflow needs", () => {
-    const permissions = job.match(/permissions:\r?\n((?: {6}\S.*\r?\n)+)/)?.[1];
+    expect(readPermissions(job)).toEqual(["contents: read", "actions: read"]);
+  });
+
+  it.each(["NETLIFY_AUTH_TOKEN", "NETLIFY_SITE_ID"])(
+    "passes %s by name",
+    (secret) => {
+      expect(job).toContain(`${secret}: \${{ secrets.${secret} }}`);
+    },
+  );
+});
+
+describe("weekly-production-deploy deploy job", () => {
+  const workflow = readFileSync(DEPLOY_WORKFLOW_PATH, "utf8");
+  const job = readWorkflowJob(workflow, "deploy");
+
+  function shouldDeploy({
+    result = "success",
+    skip = "false",
+    verifyDeployId = "",
+    runCancelled = false,
+    ref = "refs/heads/main",
+  }) {
+    const expression = job.match(/^ {4}if: \$\{\{ (.+) \}\}\s*$/m)?.[1];
+    expect(expression).toBeDefined();
+    const evaluate = new Function(
+      "cancelled",
+      "needs",
+      "inputs",
+      "github",
+      `return ${expression};`,
+    );
+    return evaluate(
+      () => runCancelled,
+      { decide: { result, outputs: { skip } } },
+      { verify_deploy_id: verifyDeployId },
+      { ref },
+    );
+  }
+
+  it("calls the shared trigger workflow after the decision", () => {
+    expect(job).toContain(
+      `uses: ${PACKAGES_WORKFLOWS}/production-deploy-trigger.yml@`,
+    );
+    expect(job).toMatch(/^ {4}needs: decide$/m);
+    expect(job).toMatch(/^ {6}scripts-version: \S+$/m);
+  });
+
+  it("hands the decided commit and result to the trigger workflow", () => {
+    expect(job).toContain("expected-sha: ${{ needs.decide.outputs.sha }}");
+    expect(job).toContain("pre-deploy-result: ${{ needs.decide.result }}");
+  });
+
+  it("deploys a commit the decision did not skip", () => {
+    expect(shouldDeploy({})).toBe(true);
+  });
+
+  it("skips a commit that is already live", () => {
+    expect(shouldDeploy({ skip: "true" })).toBe(false);
+  });
+
+  it.each(["failure", "cancelled"])(
+    "still runs after a %s decision so the failure issue is filed",
+    (result) => {
+      expect(shouldDeploy({ result, skip: "" })).toBe(true);
+    },
+  );
+
+  it("stays off refs other than main", () => {
     expect(
-      permissions
-        ?.split("\n")
-        .filter(Boolean)
-        .map((line) => line.trim()),
-    ).toEqual(["contents: read", "actions: read", "issues: write"]);
+      shouldDeploy({ result: "skipped", skip: "", ref: "refs/heads/other" }),
+    ).toBe(false);
+  });
+
+  it("stays out of verify-only and cancelled runs", () => {
+    expect(
+      shouldDeploy({
+        result: "skipped",
+        skip: "",
+        verifyDeployId: "0123456789abcdef01234567",
+      }),
+    ).toBe(false);
+    expect(shouldDeploy({ runCancelled: true })).toBe(false);
+  });
+
+  it("grants exactly the permissions the shared workflow needs", () => {
+    expect(readPermissions(job)).toEqual(["contents: read", "issues: write"]);
   });
 
   it.each(NETLIFY_SECRETS)("passes %s by name", (secret) => {
