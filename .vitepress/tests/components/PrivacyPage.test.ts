@@ -95,5 +95,29 @@ describe("PrivacyPage", () => {
       }
       expect(privacyText).toMatch(/the\s+referrer/);
     });
+
+    it("says who runs the site", () => {
+      expect(mountPrivacyText()).toContain("This site is run by Grimicorn.");
+    });
+
+    it("gives an email contact for questions and deletion requests", () => {
+      const wrapper = shallowMount(PrivacyPage);
+      expect(wrapper.find("main").text()).toMatch(
+        /For questions about this page, or to\s+ask for your data to be deleted, email\s+hello@grimicorn\.dev/,
+      );
+      expect(
+        wrapper.find('main a[href="mailto:hello@grimicorn.dev"]').text(),
+      ).toBe("hello@grimicorn.dev");
+    });
+
+    it("says how long Google Analytics and Sentry keep the data", () => {
+      const privacyText = mountPrivacyText();
+      expect(privacyText).toMatch(
+        /Google Analytics keeps event data for 2 months and user data for 14\s+months/,
+      );
+      expect(privacyText).toMatch(
+        /Sentry keeps these error and security reports for up to 90 days/,
+      );
+    });
   });
 });

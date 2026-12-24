@@ -6,6 +6,8 @@ import {
   CONSENT_APP_NAME,
 } from "../analytics/consent-controller";
 import ConsentManageLink from "./ConsentManageLink.vue";
+
+const CONTACT_EMAIL = "hello@grimicorn.dev";
 </script>
 
 <template>
@@ -75,6 +77,11 @@ import ConsentManageLink from "./ConsentManageLink.vue";
             domains. If your browser sends Global Privacy Control or Do Not
             Track, analytics never loads and the banner is not shown.
           </p>
+          <p class="text-fg-muted mt-3 text-sm leading-[1.8]">
+            Google Analytics keeps event data for 2 months and user data for 14
+            months. Those limits do not cover the aggregated totals in its
+            standard reports.
+          </p>
         </section>
 
         <!-- Browsers send CSP violation reports on their own from the
@@ -83,7 +90,7 @@ import ConsentManageLink from "./ConsentManageLink.vue";
            .vitepress/config.ts), so JS-level opt-outs like GPC/DNT cannot
            stop them. The maintainer accepted that limitation on condition that
            it is disclosed here. -->
-        <section>
+        <section class="mb-10">
           <h2 class="font-display mb-3 text-[20px] font-bold">
             error and security reports
           </h2>
@@ -99,6 +106,23 @@ import ConsentManageLink from "./ConsentManageLink.vue";
             referrer, the URL of the blocked resource, the script location that
             triggered it, and your IP address and user agent as received by
             Sentry.
+          </p>
+          <p class="text-fg-muted mt-3 text-sm leading-[1.8]">
+            Sentry keeps these error and security reports for up to 90 days.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="font-display mb-3 text-[20px] font-bold">
+            contact and deletion
+          </h2>
+          <p class="text-fg-muted text-sm leading-[1.8]">
+            This site is run by Grimicorn. For questions about this page, or to
+            ask for your data to be deleted, email
+            <a
+              :href="`mailto:${CONTACT_EMAIL}`"
+              class="hover:text-fg underline underline-offset-[3px] transition-colors"
+              >{{ CONTACT_EMAIL }}</a>.
           </p>
         </section>
       </main>
