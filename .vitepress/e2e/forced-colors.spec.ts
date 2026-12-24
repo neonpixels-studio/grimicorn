@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 
 // Real-browser coverage for the `@media (forced-colors: active)` block in
 // style.css, which the text-parsing `forced-colors gradient-text fallback`
@@ -18,9 +19,6 @@ const EMULATION_BROWSERS = ["chromium", "firefox"];
 // What `color: transparent` computes to. The gradient-clipped wordmarks paint
 // nothing at all with this value, which is the exact bug the fallback prevents.
 const TRANSPARENT_COLOR = "rgba(0, 0, 0, 0)";
-
-// The pause toggle is the page's `.colorful-btn.pause-toggle`.
-const PAUSE_TOGGLE_NAME = "pause animations";
 
 // The unknown route is served the generated 404.html (see serve-dist.mjs).
 const NOT_FOUND_PATH = "/forced-colors-missing-page";

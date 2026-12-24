@@ -1,10 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
+import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 
 // Real-browser proof that the pause control stops the looping CSS animations
 // (WCAG 2.2.2). happy-dom never applies style.css, so only a computed-style read
 // can show the motion-still variant compiled and won the cascade.
-
-const PAUSE_TOGGLE_NAME = "pause animations";
 
 // The constant overzoom the hero rests at with no cursor-linked transform.
 const HERO_REST_STYLE = "transform: scale(1.06);";

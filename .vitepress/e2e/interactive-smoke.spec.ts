@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 
 // One real-browser smoke test covering the three interactive behaviors the
 // happy-dom unit suite (GrimicornPage.test.ts) can't genuinely exercise: the
@@ -61,7 +62,7 @@ function translateXPixels(transform: string) {
 // before a test fires keys or moves the cursor.
 function waitForHydration(page: Page) {
   return expect(
-    page.getByRole("button", { name: "pause animations" }),
+    page.getByRole("button", { name: PAUSE_TOGGLE_NAME }),
   ).toBeVisible();
 }
 
@@ -145,7 +146,7 @@ test("hiding the focused pause control via reduced motion redirects and announce
   await page.goto("/");
 
   const pauseControl = page.getByRole("button", {
-    name: "pause animations",
+    name: PAUSE_TOGGLE_NAME,
   });
   await expect(pauseControl).toBeVisible();
 

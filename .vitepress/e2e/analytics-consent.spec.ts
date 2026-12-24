@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 
 // `npm run e2e` builds with CONTEXT=production, so the consent flow ships.
 // Requests to Google are fulfilled with an empty script, never sent for real.
@@ -99,7 +100,7 @@ test("Global Privacy Control suppresses the banner and the footer link", async (
   });
   await page.goto("/", { waitUntil: "networkidle" });
   // Hydration is done once the pause toggle responds; only then is "hidden" proof.
-  const pauseToggle = page.getByRole("button", { name: "pause animations" });
+  const pauseToggle = page.getByRole("button", { name: PAUSE_TOGGLE_NAME });
   await pauseToggle.click();
   await expect(pauseToggle).toHaveAttribute("aria-pressed", "true");
 

@@ -356,13 +356,14 @@ function resolveContentTimers(reducedMotionPreferred: boolean) {
   startContentTimers();
 }
 
-// Derives both reduced-motion-dependent states from a single reading of the
-// preference so the visible control and the running timers can never disagree
-// about whether the stream may move: the control is shown only when the stream
-// can auto-advance, and the timers additionally respect the manual pause. Both
-// entry points (the change listener and the manual toggle) route through here,
-// so if the listener never attaches, a later toggle still self-corrects the
-// control's visibility instead of leaving it stranded.
+// Derives the pause control's visibility, the parallax loop and the content
+// timers from a single reading of the preference, so the visible control and
+// the running motion can never disagree about whether it may move: the control
+// is shown only when the stream can auto-advance, and the parallax and timers
+// additionally respect the manual pause. Both entry points (the change listener
+// and the manual toggle) route through here, so if the listener never attaches,
+// a later toggle still self-corrects the control's visibility instead of
+// leaving it stranded.
 function reconcileMotion(reducedMotionPreferred: boolean) {
   streamCanAutoAdvance.value = !reducedMotionPreferred;
   resolveParallax(reducedMotionPreferred);
@@ -421,8 +422,8 @@ function redirectFocusFromHiddenPauseControl(canAutoAdvance: boolean) {
 // event) directly rather than re-reading the outer reducedMotionQuery
 // variable, so the accessibility guard can't fail open if that binding is
 // ever missing by the time this runs. Governs every timed motion on the page:
-// the cursor parallax and both auto-advancing content swaps (the latter also
-// gated on the manual pause control, via reconcileMotion).
+// the cursor parallax and both auto-advancing content swaps, all also gated on
+// the manual pause control via reconcileMotion.
 function handleReducedMotionChange(
   query: MediaQueryList | MediaQueryListEvent,
 ) {
