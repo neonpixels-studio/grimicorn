@@ -212,8 +212,8 @@ body {
    a static, non-distracting state (the motion-still variant above), instead of
    leaving them looping indefinitely. The cursor-linked parallax on the
    hero/portrait images can't be neutralized by CSS alone (it's applied as an
-   inline transform by JS on every animation frame) — GrimicornPage.vue mirrors
-   the reduced-motion half with its own matchMedia check. */
+   inline transform by JS on every animation frame) — GrimicornPage.vue applies
+   the same two conditions to it in resolveParallax. */
 .animate-rainbow-pan,
 .animate-glow-pulse,
 .animate-blink,

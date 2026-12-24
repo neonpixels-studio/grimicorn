@@ -6,6 +6,9 @@ import { test, expect, type Page } from "@playwright/test";
 
 const PAUSE_TOGGLE_NAME = "pause animations";
 
+// The constant overzoom the hero rests at with no cursor-linked transform.
+const HERO_REST_STYLE = "transform: scale(1.06);";
+
 const ANIMATED_SELECTORS = [
   ".animate-rainbow-pan",
   ".animate-glow-pulse",
@@ -77,4 +80,22 @@ test("the paused page holds the same static state reduced motion shows", async (
 
   expect(paused.length).toBeGreaterThanOrEqual(ANIMATED_SELECTORS.length);
   expect(await readAnimatedStyles(page)).toEqual(paused);
+});
+
+test("the pause control also rests the cursor parallax", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the parallax loop is gated to fine hover pointers");
+  await page.goto("/");
+  const pauseToggle = page.getByRole("button", { name: PAUSE_TOGGLE_NAME });
+  const hero = page.locator('img[alt="Grimicorn — skeletal rainbow unicorn"]');
+  await expect(pauseToggle).toBeVisible();
+
+  await pauseToggle.click();
+  await page.mouse.move(0, 0);
+  await expect(hero).toHaveAttribute("style", HERO_REST_STYLE);
+
+  await pauseToggle.click();
+  await expect(hero).toHaveAttribute("style", /translate\(/);
 });

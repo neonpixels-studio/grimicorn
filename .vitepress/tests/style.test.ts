@@ -232,8 +232,8 @@ describe("skip link focus reveal", () => {
 
 // .colorful-btn:hover sets its own independent `animation-name: gx-rainbow-pan`
 // (infinite) rather than relying on the `.animate-rainbow-pan` class the
-// motion-still rules already silence, so hovering it kept spinning the
-// rainbow forever for prefers-reduced-motion visitors until reset here too.
+// motion-still rules already silence, so hovering it kept spinning the rainbow
+// forever for prefers-reduced-motion visitors until reset here too.
 //
 // The reset selector (`.colorful-btn:hover`) carries the exact same
 // specificity as the base hover rule it's meant to override, so wrapping it

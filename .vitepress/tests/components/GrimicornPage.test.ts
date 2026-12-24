@@ -1734,6 +1734,27 @@ describe("GrimicornPage", () => {
       wrapper.unmount();
     });
 
+    it("stops the parallax loop while paused, even if the pointer turns fine", async () => {
+      const { finePointerQuery } = mockMatchMedia();
+      const { requestAnimationFrameSpy, cancelAnimationFrameSpy } =
+        mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage);
+      await wrapper.vm.$nextTick();
+
+      await findPauseButton(wrapper).trigger("click");
+      expect(cancelAnimationFrameSpy).toHaveBeenCalled();
+      requestAnimationFrameSpy.mockClear();
+
+      finePointerQuery.setMatches(false);
+      finePointerQuery.setMatches(true);
+      expect(requestAnimationFrameSpy).not.toHaveBeenCalled();
+
+      await findPauseButton(wrapper).trigger("click");
+      expect(requestAnimationFrameSpy).toHaveBeenCalled();
+
+      wrapper.unmount();
+    });
+
     it("freezes the tagline rotation and log stream when paused via the control", async () => {
       mockPrefersReducedMotion(false);
       mockAnimationFrame();

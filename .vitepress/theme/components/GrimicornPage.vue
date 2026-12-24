@@ -129,8 +129,9 @@ const rainbowDur = ref("7s");
 const glowDur = ref("3.5s");
 const pageFilter = ref("none");
 // Visitor-driven WCAG 2.2.2 pause state for the auto-advancing tagline/log
-// stream and the looping CSS animations (.gx-paused in style.css), independent of the OS reduced-motion preference — either one holding
-// keeps the stream frozen (see resolveContentTimers).
+// stream, the looping CSS animations (.gx-paused in style.css) and the cursor
+// parallax, independent of the OS reduced-motion preference. Either one holding
+// keeps them frozen (see reconcileMotion).
 const contentPaused = ref(false);
 // Whether the stream is able to auto-advance at all — true only when the OS
 // isn't asking for reduced motion (and matchMedia was available to check); it
@@ -293,14 +294,14 @@ function hasFinePointer() {
 }
 
 // Single decision point for whether the cursor-linked parallax loop runs. It
-// starts only when both reduced motion is off AND a fine hover-capable
-// pointer exists — a touch/coarse pointer can never produce the mousemove
+// starts only when reduced motion is off, the visitor has not paused AND a fine
+// hover-capable pointer exists — a touch/coarse pointer can never produce the mousemove
 // events the loop reacts to, so starting it there would just burn CPU/battery
 // for zero visible effect. Routing both the reduced-motion listener and the
 // pointer-capability listener through here means either one flipping against
-// motion stops the loop, and both must agree before it starts.
+// motion stops the loop, and all must agree before it starts.
 function resolveParallax(reducedMotionPreferred: boolean) {
-  if (reducedMotionPreferred || !hasFinePointer()) {
+  if (reducedMotionPreferred || contentPaused.value || !hasFinePointer()) {
     stopParallax();
     return;
   }
@@ -364,6 +365,7 @@ function resolveContentTimers(reducedMotionPreferred: boolean) {
 // control's visibility instead of leaving it stranded.
 function reconcileMotion(reducedMotionPreferred: boolean) {
   streamCanAutoAdvance.value = !reducedMotionPreferred;
+  resolveParallax(reducedMotionPreferred);
   resolveContentTimers(reducedMotionPreferred);
 }
 
@@ -424,7 +426,6 @@ function redirectFocusFromHiddenPauseControl(canAutoAdvance: boolean) {
 function handleReducedMotionChange(
   query: MediaQueryList | MediaQueryListEvent,
 ) {
-  resolveParallax(query.matches);
   reconcileMotion(query.matches);
 }
 
