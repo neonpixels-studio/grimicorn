@@ -29,7 +29,7 @@ jobs:
       contents: read
       actions: read
     with:
-      scripts-version: 0.12.0
+      scripts-version: 1.1.0
       require-ci-workflow: ci.yml
     secrets:
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
@@ -46,7 +46,7 @@ jobs:
       contents: read
       issues: write
     with:
-      scripts-version: 0.12.0
+      scripts-version: 1.1.0
       expected-sha: ${{ needs.decide.outputs.sha }}
       pre-deploy-result: ${{ needs.decide.result }}
     secrets:
