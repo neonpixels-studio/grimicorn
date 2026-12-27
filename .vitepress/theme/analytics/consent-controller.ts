@@ -49,11 +49,11 @@ function startGoogleAnalytics() {
 
 function stopGoogleAnalytics() {
   disableGoogleAnalytics(window, MEASUREMENT_ID);
-  // Only for a recorded denial: the other tab cleared the cookies before this
-  // one stopped, so they may have been written again. A removed choice can be
-  // the first half of another tab saving a new grant.
-  if (consent?.status === "denied") {
-    consent.clearCookies();
+  // For a recorded denial or a privacy signal: cookies may have been written
+  // again before this tab stopped. A missing choice keeps them, because it can
+  // be the first half of another tab saving a new grant.
+  if (consent?.status !== "unset") {
+    consent?.clearCookies();
   }
 }
 
