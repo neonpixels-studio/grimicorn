@@ -103,6 +103,21 @@ async function scrollToFraction(page: Page, fraction: number) {
     .toBe(target);
 }
 
+// The height check is vertical only: toBeInViewport alone passes on a sliver,
+// and a ratio of 1 would also judge the toast's width on narrow phones.
+async function expectRaveToastInViewport(page: Page) {
+  const toast = page.locator(RAVE_TOAST_SELECTOR);
+  await expect(toast).toBeInViewport();
+  await expect
+    .poll(() =>
+      toast.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight;
+      }),
+    )
+    .toBe(true);
+}
+
 // A CSP violation or an uncaught page error would otherwise leave the tests green
 // while a real regression (a blocked script, style, image, or connection) ships.
 // Collect each into its own bucket — kept distinct so a plain TypeError isn't
@@ -157,7 +172,7 @@ test("the Konami sequence toggles rave mode in a real browser", async ({
     .and(page.locator(".opacity-100"))
     .waitFor({ state: "visible" });
   await Promise.all([toastShown, pressKonamiSequence(page)]);
-  await expect(page.locator(RAVE_TOAST_SELECTOR)).toBeInViewport();
+  await expectRaveToastInViewport(page);
 
   await expect(raveToggle).toHaveAttribute("aria-pressed", "true");
   // Assert the computed filter, not the raw style attribute, so the check doesn't
@@ -181,9 +196,8 @@ SCROLL_POSITIONS.forEach(({ name, fraction }) => {
 
     await dispatchKonamiSequence(page);
 
-    const toast = page.locator(RAVE_TOAST_SELECTOR);
-    await expect(toast).toHaveClass(/opacity-100/);
-    await expect(toast).toBeInViewport();
+    await expect(page.locator(RAVE_TOAST_SELECTOR)).toHaveClass(/opacity-100/);
+    await expectRaveToastInViewport(page);
   });
 });
 
