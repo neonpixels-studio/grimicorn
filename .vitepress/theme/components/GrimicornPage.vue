@@ -1038,10 +1038,11 @@ onUnmounted(() => {
 
   <!-- Rave toast: visual only, announced via toastAnnouncement above. Keep it
        outside .gx-page: the rave filter there would make this fixed element
-       position against the whole document instead of the viewport. -->
+       position against the whole document instead of the viewport. Its bottom
+       offset clears the consent banner, which publishes its height while open. -->
   <div
     ref="toastRef"
-    class="rave-toast bg-bg border-purple pointer-events-none fixed bottom-9 left-1/2 z-[9999] -translate-x-1/2 rounded-full border-[1.5px] px-[26px] py-[14px] font-mono text-sm font-bold whitespace-nowrap text-white"
+    class="rave-toast bg-bg border-purple pointer-events-none fixed bottom-[calc(var(--consent-banner-height,0px)+2.25rem)] left-1/2 z-[9999] -translate-x-1/2 rounded-full border-[1.5px] px-[26px] py-[14px] font-mono text-sm font-bold whitespace-nowrap text-white"
     :class="
       toastVisible
         ? 'translate-y-0 opacity-100'
