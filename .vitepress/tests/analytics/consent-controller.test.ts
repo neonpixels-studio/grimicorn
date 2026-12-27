@@ -423,6 +423,20 @@ describe("a page shown again", () => {
     expect(hasGaCookie()).toBe(false);
   });
 
+  it("does not start GA on accept once a privacy signal appeared", async () => {
+    const privacyNavigator = stubPrivacySignal({});
+    vi.stubGlobal("navigator", privacyNavigator);
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    Object.assign(privacyNavigator, { globalPrivacyControl: true });
+
+    controller.acceptAnalytics();
+
+    expect(gaScripts()).toHaveLength(0);
+    expect(controller.analyticsAvailable.value).toBe(false);
+    expect(controller.bannerOpen.value).toBe(false);
+  });
+
   it("ignores a pageshow that is not a restore", async () => {
     await loadGrantedTab();
     storeChoice("denied");

@@ -57,6 +57,11 @@ function stopGoogleAnalytics() {
   }
 }
 
+function hideConsentUi() {
+  analyticsAvailable.value = false;
+  bannerOpen.value = false;
+}
+
 // Brings this tab in line with a choice made elsewhere. A grant never loads the
 // tag here; it only resumes one already loaded, because another tab saves a
 // choice by removing the old one first, which would otherwise leave this tab
@@ -115,7 +120,12 @@ export function acceptAnalytics() {
   if (!consent || !analyticsAvailable.value) {
     return;
   }
-  consent.grant();
+  // A privacy signal can appear after the page loaded; grant() then stores
+  // nothing.
+  if (consent.grant() === "signal") {
+    hideConsentUi();
+    return;
+  }
   startGoogleAnalytics();
   bannerOpen.value = false;
 }
