@@ -1,12 +1,15 @@
 import { ref } from "vue";
 import {
+  consentStorageKey,
   createBrowserStorage,
   createConsent,
+  disableGoogleAnalytics,
   loadGoogleAnalytics,
   type Consent,
 } from "@neon-pixels/consent";
 
 export const CONSENT_APP_NAME = "grimicorn";
+const CONSENT_STORAGE_KEY = consentStorageKey(CONSENT_APP_NAME);
 
 // Empty on every build except the production deploy (see config.ts), which
 // leaves analytics, the banner, and the footer link out entirely.
@@ -24,6 +27,8 @@ export let reopenTrigger: Element | null = null;
 
 // Created on the client only, because it reads browser globals.
 let consent: Consent | null = null;
+// True once this tab has loaded the tag.
+let analyticsLoaded = false;
 
 function createBrowserConsent() {
   return createConsent({
@@ -39,6 +44,24 @@ function createBrowserConsent() {
 
 function startGoogleAnalytics() {
   loadGoogleAnalytics(MEASUREMENT_ID, { document, window });
+  analyticsLoaded = true;
+}
+
+// The "storage" event reports changes made by other tabs only. A null key means
+// storage was cleared. A grant made in another tab never loads the tag here; it
+// only resumes one already loaded, because another tab saves a choice by
+// removing the old one first, which would otherwise leave this tab stopped.
+function followChoiceFromOtherTab(event: StorageEvent) {
+  if (event.key !== null && event.key !== CONSENT_STORAGE_KEY) {
+    return;
+  }
+  if (consent?.status !== "granted") {
+    disableGoogleAnalytics(window, MEASUREMENT_ID);
+    return;
+  }
+  if (analyticsLoaded) {
+    startGoogleAnalytics();
+  }
 }
 
 // Called once from the root layout's onMounted.
@@ -52,6 +75,7 @@ export function initAnalyticsConsent() {
   if (!analyticsAvailable.value) {
     return;
   }
+  window.addEventListener("storage", followChoiceFromOtherTab);
   if (consent.status === "granted") {
     startGoogleAnalytics();
   } else {

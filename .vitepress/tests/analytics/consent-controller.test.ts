@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  it,
+  expect,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { stubPrivacySignal } from "@neon-pixels/consent/testing";
 
 const MEASUREMENT_ID = "G-CTRL123";
@@ -39,11 +47,23 @@ function storedChoice() {
   return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
 }
 
+// Each test loads a fresh module on a shared window, so the storage listeners
+// have to be removed or earlier modules keep reacting.
+let addEventListenerSpy: MockInstance<Window["addEventListener"]>;
+
+function removeStorageListeners() {
+  addEventListenerSpy.mock.calls
+    .filter(([type]) => type === "storage")
+    .forEach(([type, listener]) => window.removeEventListener(type, listener));
+}
+
 beforeEach(() => {
   localStorage.clear();
+  addEventListenerSpy = vi.spyOn(window, "addEventListener");
 });
 
 afterEach(() => {
+  removeStorageListeners();
   gaScripts().forEach((script) => script.remove());
   document.cookie = "_ga=; max-age=0; path=/";
   document.cookie = "_ga_ABC123=; max-age=0; path=/";
@@ -253,5 +273,101 @@ describe("accept, withdraw, and reopen", () => {
 
     expect(gaScripts()).toHaveLength(0);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+});
+
+// What the browser fires in this tab after another tab changes storage.
+function announceStorageChange(key: string | null) {
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+}
+
+async function loadGrantedTab() {
+  storeChoice("granted");
+  const controller = await loadController();
+  controller.initAnalyticsConsent();
+  return controller;
+}
+
+describe("a choice changed in another tab", () => {
+  it("stops GA after a withdrawal and records nothing new", async () => {
+    await loadGrantedTab();
+    storeChoice("denied");
+    const stored = localStorage.getItem(STORAGE_KEY);
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaDisabled()).toBe(true);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
+  });
+
+  it("stops GA when the stored choice is removed", async () => {
+    await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaDisabled()).toBe(true);
+  });
+
+  it("stops GA when storage is cleared", async () => {
+    await loadGrantedTab();
+    localStorage.clear();
+
+    announceStorageChange(null);
+
+    expect(gaDisabled()).toBe(true);
+  });
+
+  it("ignores an unrelated key", async () => {
+    await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+
+    announceStorageChange("grimicorn:unrelated");
+
+    expect(gaDisabled()).toBe(false);
+  });
+
+  it("keeps GA running while the stored choice is still granted", async () => {
+    await loadGrantedTab();
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaDisabled()).toBe(false);
+  });
+
+  it("resumes the loaded tag when the choice is granted again", async () => {
+    await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+    announceStorageChange(STORAGE_KEY);
+    storeChoice("granted");
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaDisabled()).toBe(false);
+    expect(gaScripts()).toHaveLength(1);
+  });
+
+  it("loads nothing in a tab that never loaded analytics", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    storeChoice("denied");
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaScripts()).toHaveLength(0);
+    expect(analyticsWindow().dataLayer).toBeUndefined();
+  });
+
+  it("does not load analytics after a grant in another tab", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    localStorage.removeItem(STORAGE_KEY);
+    announceStorageChange(STORAGE_KEY);
+    storeChoice("granted");
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaScripts()).toHaveLength(0);
+    expect(analyticsWindow().dataLayer).toBeUndefined();
   });
 });
