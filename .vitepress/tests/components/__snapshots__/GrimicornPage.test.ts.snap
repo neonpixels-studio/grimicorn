@@ -162,8 +162,11 @@ exports[`GrimicornPage > renders correctly 1`] = `
              not gated behind an interaction. --><span>grimicorn.dev — © 2026 · <a href="/privacy" class="hover:text-fg underline underline-offset-[3px] transition-colors">privacy</a><consent-manage-link-stub separated="true"></consent-manage-link-stub></span><span>built dark · shipped <button class="colorful-btn" aria-pressed="false"> colorful </button></span>
       </div>
     </footer>
-  </div><!-- Rave toast: visual only, announced via toastAnnouncement below. -->
-  <div class="rave-toast bg-bg border-purple pointer-events-none fixed bottom-9 left-1/2 z-[9999] -translate-x-1/2 rounded-full border-[1.5px] px-[26px] py-[14px] font-mono text-sm font-bold whitespace-nowrap text-white translate-y-[10px] opacity-0" aria-hidden="true"></div>
+  </div>
   <p class="toast-announcement sr-only" role="status" aria-live="polite"></p>
-</div>"
+</div>
+<!-- Rave toast: visual only, announced via toastAnnouncement above. Keep it
+       outside .gx-page: the rave filter there would make this fixed element
+       position against the whole document instead of the viewport. -->
+<div class="rave-toast bg-bg border-purple pointer-events-none fixed bottom-9 left-1/2 z-[9999] -translate-x-1/2 rounded-full border-[1.5px] px-[26px] py-[14px] font-mono text-sm font-bold whitespace-nowrap text-white translate-y-[10px] opacity-0" aria-hidden="true" style="filter: none;"></div>"
 `;

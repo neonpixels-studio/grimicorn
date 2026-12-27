@@ -143,6 +143,7 @@ const contentPaused = ref(false);
 const streamCanAutoAdvance = ref(false);
 
 const pageRef = ref<HTMLElement | null>(null);
+const toastRef = ref<HTMLElement | null>(null);
 const imageHeroRef = ref<HTMLImageElement | null>(null);
 const imagePortraitRef = ref<HTMLImageElement | null>(null);
 // The pause control (v-if on streamCanAutoAdvance) and the window-chrome title
@@ -187,10 +188,13 @@ const toastAnnouncement = ref("");
 // cannot cover. The rave values are written through the CSSOM after mount.
 function applyPageStyle() {
   const pageElement = pageRef.value;
-  if (!pageElement) {
+  const toastElement = toastRef.value;
+  if (!pageElement || !toastElement) {
     return;
   }
   pageElement.style.filter = pageFilter.value;
+  // The toast sits outside the filtered root, so it carries the filter itself.
+  toastElement.style.filter = pageFilter.value;
   pageElement.style.setProperty("--gx-rainbow-dur", rainbowDur.value);
   pageElement.style.setProperty("--gx-glow-dur", glowDur.value);
 }
@@ -1027,21 +1031,24 @@ onUnmounted(() => {
       </footer>
     </div>
 
-    <!-- Rave toast: visual only, announced via toastAnnouncement below. -->
-    <div
-      class="rave-toast bg-bg border-purple pointer-events-none fixed bottom-9 left-1/2 z-[9999] -translate-x-1/2 rounded-full border-[1.5px] px-[26px] py-[14px] font-mono text-sm font-bold whitespace-nowrap text-white"
-      :class="
-        toastVisible
-          ? 'translate-y-0 opacity-100'
-          : 'translate-y-[10px] opacity-0'
-      "
-      aria-hidden="true"
-    >
-      {{ toastText }}
-    </div>
-
     <p class="toast-announcement sr-only" role="status" aria-live="polite">
       {{ toastAnnouncement }}
     </p>
+  </div>
+
+  <!-- Rave toast: visual only, announced via toastAnnouncement above. Keep it
+       outside .gx-page: the rave filter there would make this fixed element
+       position against the whole document instead of the viewport. -->
+  <div
+    ref="toastRef"
+    class="rave-toast bg-bg border-purple pointer-events-none fixed bottom-9 left-1/2 z-[9999] -translate-x-1/2 rounded-full border-[1.5px] px-[26px] py-[14px] font-mono text-sm font-bold whitespace-nowrap text-white"
+    :class="
+      toastVisible
+        ? 'translate-y-0 opacity-100'
+        : 'translate-y-[10px] opacity-0'
+    "
+    aria-hidden="true"
+  >
+    {{ toastText }}
   </div>
 </template>

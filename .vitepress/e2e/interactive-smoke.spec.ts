@@ -37,6 +37,15 @@ const PAUSE_CONTROL_REMOVED_ANNOUNCEMENT =
 // through hydrated JS.
 const RAVE_FILTER_PATTERN = /saturate\(1\.7\) contrast\(1\.08\)/;
 
+const RAVE_TOAST_SELECTOR = ".rave-toast";
+
+// How far down the scrollable height each toast position case starts.
+const SCROLL_POSITIONS = [
+  { name: "top", fraction: 0 },
+  { name: "middle", fraction: 0.5 },
+  { name: "bottom", fraction: 1 },
+];
+
 // The parallax easing has to move the hero at least this far horizontally before
 // the cursor-linked transform counts as applied. Small, because a single frame of
 // 7%-per-frame easing toward a half-viewport offset already clears it.
@@ -68,6 +77,30 @@ function pressKonamiSequence(page: Page) {
     (chain, key) => chain.then(() => page.keyboard.press(key)),
     Promise.resolve(),
   );
+}
+
+// Dispatched from script, not typed: real arrow keys also scroll the document,
+// which would move the page off the position under test.
+function dispatchKonamiSequence(page: Page) {
+  return page.evaluate((keys) => {
+    keys.forEach((key) =>
+      window.dispatchEvent(new KeyboardEvent("keydown", { key })),
+    );
+  }, KONAMI_SEQUENCE);
+}
+
+// Resolves once the document has actually landed on the requested offset, so a
+// position case can't silently run at the top of the page.
+async function scrollToFraction(page: Page, fraction: number) {
+  const target = await page.evaluate((requested) => {
+    const maximum = document.documentElement.scrollHeight - window.innerHeight;
+    const offset = Math.round(maximum * requested);
+    window.scrollTo({ top: offset, behavior: "instant" });
+    return offset;
+  }, fraction);
+  await expect
+    .poll(() => page.evaluate(() => Math.round(window.scrollY)))
+    .toBe(target);
 }
 
 // A CSP violation or an uncaught page error would otherwise leave the tests green
@@ -124,6 +157,7 @@ test("the Konami sequence toggles rave mode in a real browser", async ({
     .and(page.locator(".opacity-100"))
     .waitFor({ state: "visible" });
   await Promise.all([toastShown, pressKonamiSequence(page)]);
+  await expect(page.locator(RAVE_TOAST_SELECTOR)).toBeInViewport();
 
   await expect(raveToggle).toHaveAttribute("aria-pressed", "true");
   // Assert the computed filter, not the raw style attribute, so the check doesn't
@@ -135,6 +169,22 @@ test("the Konami sequence toggles rave mode in a real browser", async ({
         .evaluate((element) => getComputedStyle(element).filter),
     )
     .toMatch(RAVE_FILTER_PATTERN);
+});
+
+SCROLL_POSITIONS.forEach(({ name, fraction }) => {
+  test(`the rave toast is inside the viewport at the ${name} of the page`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForHydration(page);
+    await scrollToFraction(page, fraction);
+
+    await dispatchKonamiSequence(page);
+
+    const toast = page.locator(RAVE_TOAST_SELECTOR);
+    await expect(toast).toHaveClass(/opacity-100/);
+    await expect(toast).toBeInViewport();
+  });
 });
 
 test("hiding the focused pause control via reduced motion redirects and announces focus", async ({
