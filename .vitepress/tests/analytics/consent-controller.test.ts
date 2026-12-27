@@ -47,13 +47,15 @@ function storedChoice() {
   return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
 }
 
-// Each test loads a fresh module on a shared window, so the storage listeners
+// Each test loads a fresh module on a shared window, so its window listeners
 // have to be removed or earlier modules keep reacting.
 let addEventListenerSpy: MockInstance<Window["addEventListener"]>;
 
-function removeStorageListeners() {
+const CONTROLLER_EVENTS = ["storage", "pageshow"];
+
+function removeControllerListeners() {
   addEventListenerSpy.mock.calls
-    .filter(([type]) => type === "storage")
+    .filter(([type]) => CONTROLLER_EVENTS.includes(type))
     .forEach(([type, listener]) => window.removeEventListener(type, listener));
 }
 
@@ -63,7 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  removeStorageListeners();
+  removeControllerListeners();
   gaScripts().forEach((script) => script.remove());
   document.cookie = "_ga=; max-age=0; path=/";
   document.cookie = "_ga_ABC123=; max-age=0; path=/";
@@ -300,6 +302,26 @@ describe("a choice changed in another tab", () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
   });
 
+  it("clears GA cookies written again after a withdrawal", async () => {
+    await loadGrantedTab();
+    storeChoice("denied");
+    document.cookie = "_ga=1; path=/";
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(hasGaCookie()).toBe(false);
+  });
+
+  it("keeps GA cookies when the choice is only removed", async () => {
+    await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+    document.cookie = "_ga=1; path=/";
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(hasGaCookie()).toBe(true);
+  });
+
   it("stops GA when the stored choice is removed", async () => {
     await loadGrantedTab();
     localStorage.removeItem(STORAGE_KEY);
@@ -369,5 +391,31 @@ describe("a choice changed in another tab", () => {
 
     expect(gaScripts()).toHaveLength(0);
     expect(analyticsWindow().dataLayer).toBeUndefined();
+  });
+});
+
+function showPage(persisted: boolean) {
+  window.dispatchEvent(
+    Object.assign(new Event("pageshow"), { persisted }) as PageTransitionEvent,
+  );
+}
+
+describe("a page shown again", () => {
+  it("stops GA when restored from the back/forward cache after a withdrawal", async () => {
+    await loadGrantedTab();
+    storeChoice("denied");
+
+    showPage(true);
+
+    expect(gaDisabled()).toBe(true);
+  });
+
+  it("ignores a pageshow that is not a restore", async () => {
+    await loadGrantedTab();
+    storeChoice("denied");
+
+    showPage(false);
+
+    expect(gaDisabled()).toBe(false);
   });
 });

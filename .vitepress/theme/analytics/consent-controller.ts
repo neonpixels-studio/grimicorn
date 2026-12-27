@@ -47,21 +47,45 @@ function startGoogleAnalytics() {
   analyticsLoaded = true;
 }
 
-// The "storage" event reports changes made by other tabs only. A null key means
-// storage was cleared. A grant made in another tab never loads the tag here; it
-// only resumes one already loaded, because another tab saves a choice by
-// removing the old one first, which would otherwise leave this tab stopped.
-function followChoiceFromOtherTab(event: StorageEvent) {
-  if (event.key !== null && event.key !== CONSENT_STORAGE_KEY) {
-    return;
+function stopGoogleAnalytics() {
+  disableGoogleAnalytics(window, MEASUREMENT_ID);
+  // Only for a recorded denial: the other tab cleared the cookies before this
+  // one stopped, so they may have been written again. A removed choice can be
+  // the first half of another tab saving a new grant.
+  if (consent?.status === "denied") {
+    consent.clearCookies();
   }
+}
+
+// Brings this tab in line with a choice made elsewhere. A grant never loads the
+// tag here; it only resumes one already loaded, because another tab saves a
+// choice by removing the old one first, which would otherwise leave this tab
+// stopped.
+function applyStoredChoice() {
   if (consent?.status !== "granted") {
-    disableGoogleAnalytics(window, MEASUREMENT_ID);
+    stopGoogleAnalytics();
     return;
   }
   if (analyticsLoaded) {
     startGoogleAnalytics();
   }
+}
+
+// The "storage" event reports changes made by other tabs only. A null key means
+// storage was cleared.
+function followChoiceFromOtherTab(event: StorageEvent) {
+  if (event.key !== null && event.key !== CONSENT_STORAGE_KEY) {
+    return;
+  }
+  applyStoredChoice();
+}
+
+// A page restored from the back/forward cache got no "storage" events meanwhile.
+function recheckChoiceOnRestore(event: PageTransitionEvent) {
+  if (!event.persisted) {
+    return;
+  }
+  applyStoredChoice();
 }
 
 // Called once from the root layout's onMounted.
@@ -76,6 +100,7 @@ export function initAnalyticsConsent() {
     return;
   }
   window.addEventListener("storage", followChoiceFromOtherTab);
+  window.addEventListener("pageshow", recheckChoiceOnRestore);
   if (consent.status === "granted") {
     startGoogleAnalytics();
   } else {
