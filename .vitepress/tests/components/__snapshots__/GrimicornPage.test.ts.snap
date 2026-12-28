@@ -138,7 +138,7 @@ exports[`GrimicornPage > renders correctly 1`] = `
         <div class="flex flex-col gap-8 lg:flex-row lg:gap-[52px]">
           <div class="lg:flex-[1.05]">
             <p class="font-display m-0 text-[40px] leading-none font-bold tracking-[-0.02em] sm:text-[52px]"> Here you go. </p>
-            <p class="text-fg-muted mt-[22px] max-w-none text-sm leading-[1.8] lg:max-w-[480px]"> Grimicorn runs on an open-source Claude Code orchestrator. Five times a day it reads every repo's issues and pull requests, hands each task to a subagent that clones, fixes, and tests, gets an independent review, and only asks a human to review once CI is green. You still merge. It does everything up to that point. </p>
+            <p class="text-fg-muted mt-[22px] max-w-none text-sm leading-[1.8] lg:max-w-[480px]"> Grimicorn runs on an open-source Claude Code orchestrator. Several times a day it reads every repo's issues and pull requests, hands each task to a subagent that clones, fixes, and tests, gets an independent review, and only asks a human to review once CI is green. You still merge. It does everything up to that point. </p>
             <p class="surface-bg mt-[22px] rounded-[10px] border border-white/[0.08] px-4 py-3 text-[13px] break-all"><span class="text-lime" aria-hidden="true">~ % </span><code>git clone https://github.com/neonpixels-studio/agents</code></p>
             <div class="mt-[26px] flex flex-wrap gap-[14px]"><a href="https://github.com/neonpixels-studio/agents" target="_blank" rel="noopener noreferrer" class="text-bg animate-rainbow-pan bg-rainbow-cta rounded-lg px-[22px] py-[13px] text-[13px] font-bold no-underline"> get the agent → </a></div>
           </div>
