@@ -228,8 +228,10 @@ export default defineConfig({
   // this, VitePress renders README.md to /README with the homepage canonical and
   // JSON-LD and lists it in the sitemap. index.md and privacy.md are the only
   // page sources.
-  // `_*.md` covers gitignored local notes (_scratch.md, _claude-*.md).
-  srcExclude: ["README.md", "_*.md"],
+  // `_*.md` covers gitignored local notes (_scratch.md, _claude-*.md). A failed
+  // e2e run leaves markdown in the Playwright output folders, which would
+  // otherwise fail the next build for lacking a canonical path.
+  srcExclude: ["README.md", "_*.md", "playwright-report/**", "test-results/**"],
   // Netlify (and .vitepress/e2e/serve-dist.mjs) serve /privacy from
   // privacy.html, so links, canonicals, and the sitemap all use the
   // extensionless path.
