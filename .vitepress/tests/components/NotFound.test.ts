@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { shallowMount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import NotFound from "@components/NotFound.vue";
-import { GITHUB_PROFILE_URL, MAIN_CONTENT_ID } from "@theme/constants";
+import {
+  GITHUB_PROFILE_URL,
+  MAIN_CONTENT_ID,
+  PAUSE_CONTROL_REMOVED_ANNOUNCEMENT,
+  REDUCED_MOTION_QUERY,
+} from "@theme/constants";
 
 // Matches any absolute URL (has a scheme, e.g. "https:", "mailto:") or a
 // protocol-relative URL ("//host/..."). Matching by scheme presence rather
@@ -98,5 +104,133 @@ describe("NotFound", () => {
     expect(mains[0].find("h1").exists()).toBe(true);
 
     wrapper.unmount();
+  });
+});
+
+function stubReducedMotion(initiallyReduced: boolean) {
+  const listeners = new Set<(_event: { matches: boolean }) => void>();
+  const query = {
+    matches: initiallyReduced,
+    addEventListener: (_type: string, listener: () => void) =>
+      listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) =>
+      listeners.delete(listener),
+  };
+  const matchMedia = vi.fn(() => query);
+  vi.stubGlobal("matchMedia", matchMedia);
+
+  function setReducedMotion(matches: boolean) {
+    query.matches = matches;
+    listeners.forEach((listener) => listener({ matches }));
+  }
+
+  return { matchMedia, listeners, setReducedMotion };
+}
+
+async function mountNotFound() {
+  const wrapper = shallowMount(NotFound, { attachTo: document.body });
+  await nextTick();
+  return wrapper;
+}
+
+describe("NotFound pause control (WCAG 2.2.2)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("toggles gx-paused on the page root from a pressed button", async () => {
+    const { matchMedia } = stubReducedMotion(false);
+    const wrapper = await mountNotFound();
+    const button = wrapper.find("button.pause-toggle");
+
+    expect(matchMedia).toHaveBeenCalledWith(REDUCED_MOTION_QUERY);
+    expect(button.text()).toBe("pause animations");
+    expect(button.classes()).toContain("colorful-btn");
+    expect(button.attributes("aria-pressed")).toBe("false");
+    expect(wrapper.classes()).not.toContain("gx-paused");
+
+    await button.trigger("click");
+    expect(button.attributes("aria-pressed")).toBe("true");
+    expect(wrapper.classes()).toContain("gx-paused");
+
+    await button.trigger("click");
+    expect(button.attributes("aria-pressed")).toBe("false");
+    expect(wrapper.classes()).not.toContain("gx-paused");
+    wrapper.unmount();
+  });
+
+  it("offers no control while the OS prefers reduced motion", async () => {
+    stubReducedMotion(true);
+    const wrapper = await mountNotFound();
+    expect(wrapper.find("button.pause-toggle").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("offers no control when matchMedia is unavailable", async () => {
+    vi.stubGlobal("matchMedia", undefined);
+    const wrapper = await mountNotFound();
+    expect(wrapper.find("button.pause-toggle").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("moves focus to the window title and announces why when the focused control is removed", async () => {
+    const { setReducedMotion } = stubReducedMotion(false);
+    const wrapper = await mountNotFound();
+    wrapper.find<HTMLButtonElement>("button.pause-toggle").element.focus();
+
+    setReducedMotion(true);
+    await nextTick();
+
+    expect(wrapper.find("button.pause-toggle").exists()).toBe(false);
+    expect(document.activeElement).toBe(
+      wrapper.find(".window-chrome-title").element,
+    );
+    expect(wrapper.find(".pause-focus-announcement").text()).toBe(
+      PAUSE_CONTROL_REMOVED_ANNOUNCEMENT,
+    );
+    wrapper.unmount();
+  });
+
+  it("clears the announcement when the control returns, so a later removal is announced again", async () => {
+    const { setReducedMotion } = stubReducedMotion(false);
+    const wrapper = await mountNotFound();
+    const announcement = wrapper.find(".pause-focus-announcement");
+    wrapper.find<HTMLButtonElement>("button.pause-toggle").element.focus();
+    setReducedMotion(true);
+    await nextTick();
+
+    setReducedMotion(false);
+    await nextTick();
+    expect(announcement.text()).toBe("");
+
+    wrapper.find<HTMLButtonElement>("button.pause-toggle").element.focus();
+    setReducedMotion(true);
+    await nextTick();
+    expect(announcement.text()).toBe(PAUSE_CONTROL_REMOVED_ANNOUNCEMENT);
+    wrapper.unmount();
+  });
+
+  it("leaves focus alone when the removed control did not hold it", async () => {
+    const { setReducedMotion } = stubReducedMotion(false);
+    const wrapper = await mountNotFound();
+    const homeLink = wrapper.find<HTMLAnchorElement>('a[href="/"]').element;
+    homeLink.focus();
+
+    setReducedMotion(true);
+    await nextTick();
+
+    expect(document.activeElement).toBe(homeLink);
+    expect(wrapper.find(".pause-focus-announcement").text()).toBe("");
+    wrapper.unmount();
+  });
+
+  it("stops listening for preference changes once unmounted", async () => {
+    const { listeners } = stubReducedMotion(false);
+    const wrapper = await mountNotFound();
+    expect(listeners.size).toBe(1);
+
+    wrapper.unmount();
+    expect(listeners.size).toBe(0);
   });
 });

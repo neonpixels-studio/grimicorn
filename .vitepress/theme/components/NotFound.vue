@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
-import { GITHUB_PROFILE_URL, MAIN_CONTENT_ID } from "../constants";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import {
+  GITHUB_PROFILE_URL,
+  MAIN_CONTENT_ID,
+  PAUSE_CONTROL_REMOVED_ANNOUNCEMENT,
+  REDUCED_MOTION_QUERY,
+} from "../constants";
 
 const GREMLIN_LINES = [
   "no such page, only gremlins",
@@ -16,15 +21,70 @@ const lineIndex = ref(0);
 const gremlinLine = computed(() => GREMLIN_LINES[lineIndex.value]);
 const displayPath = computed(() => requestedPath.value || "/the-void");
 
+// Same pause control as the homepage: a pressed toggle holds the looping CSS
+// animations still (.gx-paused in style.css), and it is only offered while the
+// OS preference lets them move.
+const contentPaused = ref(false);
+const motionAllowed = ref(false);
+const pauseControlRef = ref<HTMLButtonElement | null>(null);
+const windowChromeTitleRef = ref<HTMLElement | null>(null);
+const focusMoveAnnouncement = ref("");
+let reducedMotionQuery: MediaQueryList | null = null;
+
+function handleReducedMotionChange(
+  query: MediaQueryList | MediaQueryListEvent,
+) {
+  motionAllowed.value = !query.matches;
+}
+
+function toggleContentPaused() {
+  contentPaused.value = !contentPaused.value;
+}
+
+// Runs before Vue removes the button, so document.activeElement still says
+// whether it held focus. Focus is only moved when it did.
+function redirectFocusFromHiddenPauseControl(allowed: boolean) {
+  if (allowed) {
+    // Cleared so the message does not linger, and so a later removal changes
+    // the live region again and is announced.
+    focusMoveAnnouncement.value = "";
+    return;
+  }
+  if (
+    !pauseControlRef.value ||
+    document.activeElement !== pauseControlRef.value
+  ) {
+    return;
+  }
+  windowChromeTitleRef.value?.focus({ preventScroll: true });
+  focusMoveAnnouncement.value = PAUSE_CONTROL_REMOVED_ANNOUNCEMENT;
+}
+
+watch(motionAllowed, redirectFocusFromHiddenPauseControl);
+
 onMounted(() => {
   requestedPath.value = window.location.pathname;
   lineIndex.value = Math.floor(Math.random() * GREMLIN_LINES.length);
+
+  // Without matchMedia the preference is unknowable, so no control is offered;
+  // the CSS media query still applies on its own.
+  if (typeof window.matchMedia !== "function") {
+    return;
+  }
+  reducedMotionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+  handleReducedMotionChange(reducedMotionQuery);
+  reducedMotionQuery.addEventListener("change", handleReducedMotionChange);
+});
+
+onUnmounted(() => {
+  reducedMotionQuery?.removeEventListener("change", handleReducedMotionChange);
 });
 </script>
 
 <template>
   <div
     class="bg-bg text-fg relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-16 font-mono sm:px-8"
+    :class="{ 'gx-paused': contentPaused }"
   >
     <!-- ambient glow -->
     <div
@@ -96,10 +156,31 @@ onMounted(() => {
             <span class="bg-yellow h-3 w-3 rounded-full" />
             <span class="bg-lime h-3 w-3 rounded-full" />
           </span>
-          <span class="text-fg-subtle ml-[6px] truncate text-[12.5px]"
+          <span
+            ref="windowChromeTitleRef"
+            tabindex="-1"
+            class="window-chrome-title text-fg-subtle ml-[6px] truncate text-[12.5px]"
             >grimicorn-agent &mdash; zsh</span
           >
+          <button
+            v-if="motionAllowed"
+            ref="pauseControlRef"
+            class="colorful-btn pause-toggle ml-auto shrink-0 text-[12.5px]"
+            :aria-pressed="contentPaused"
+            @click="toggleContentPaused"
+          >
+            pause animations
+          </button>
         </div>
+
+        <!-- Announces why focus moved when the focused control is removed -->
+        <p
+          class="pause-focus-announcement sr-only"
+          role="status"
+          aria-live="polite"
+        >
+          {{ focusMoveAnnouncement }}
+        </p>
         <div class="px-[18px] py-4 sm:px-6">
           <div>
             <span class="text-lime">grimicorn</span

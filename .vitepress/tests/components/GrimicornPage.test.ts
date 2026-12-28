@@ -2006,6 +2006,23 @@ describe("GrimicornPage", () => {
       wrapper.unmount();
     });
 
+    it("clears the announcement when the control returns", async () => {
+      const { setMatches } = mockPrefersReducedMotion(false);
+      mockAnimationFrame();
+      const wrapper = shallowMount(GrimicornPage, { attachTo: document.body });
+      await wrapper.vm.$nextTick();
+
+      (findPauseButton(wrapper).element as HTMLButtonElement).focus();
+      setMatches(true);
+      await wrapper.vm.$nextTick();
+      setMatches(false);
+      await wrapper.vm.$nextTick();
+
+      expect(findFocusAnnouncement(wrapper).text()).toBe("");
+
+      wrapper.unmount();
+    });
+
     it("does not move focus when the control is hidden while some other element holds focus", async () => {
       const { setMatches } = mockPrefersReducedMotion(false);
       mockAnimationFrame();

@@ -21,3 +21,14 @@ export const PRIVACY_LAYOUT = "privacy";
 // The footer control that reopens the analytics consent banner. Shared with the
 // privacy page so the copy names the control exactly as it is labeled.
 export const MANAGE_CHOICE_LABEL = "analytics choice";
+
+// The OS preference that holds every timed motion still, and drops the pause
+// control since there is nothing left to pause.
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+// Announced through the visually-hidden live region when the pause control is
+// removed while it holds keyboard focus and focus is redirected to the
+// window-chrome title. Without this, screen-reader users hear focus jump to an
+// unrelated element with no explanation for why.
+export const PAUSE_CONTROL_REMOVED_ANNOUNCEMENT =
+  "Animations stopped, so the pause control was removed. Focus moved to the terminal window title.";
