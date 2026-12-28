@@ -944,12 +944,12 @@ onUnmounted(() => {
               <p
                 class="text-fg-muted mt-[22px] max-w-none text-sm leading-[1.8] lg:max-w-[480px]"
               >
-                Grimicorn runs on an open-source Claude Code orchestrator. Five
-                times a day it reads every repo's issues and pull requests,
-                hands each task to a subagent that clones, fixes, and tests,
-                gets an independent review, and only asks a human to review once
-                CI is green. You still merge. It does everything up to that
-                point.
+                Grimicorn runs on an open-source Claude Code orchestrator.
+                Several times a day it reads every repo's issues and pull
+                requests, hands each task to a subagent that clones, fixes, and
+                tests, gets an independent review, and only asks a human to
+                review once CI is green. You still merge. It does everything up
+                to that point.
               </p>
               <p
                 class="surface-bg mt-[22px] rounded-[10px] border border-white/[0.08] px-4 py-3 text-[13px] break-all"
