@@ -1,12 +1,15 @@
 import { ref } from "vue";
 import {
+  consentStorageKey,
   createBrowserStorage,
   createConsent,
+  disableGoogleAnalytics,
   loadGoogleAnalytics,
   type Consent,
 } from "@neon-pixels/consent";
 
 export const CONSENT_APP_NAME = "grimicorn";
+const CONSENT_STORAGE_KEY = consentStorageKey(CONSENT_APP_NAME);
 
 // Empty on every build except the production deploy (see config.ts), which
 // leaves analytics, the banner, and the footer link out entirely.
@@ -24,6 +27,8 @@ export let reopenTrigger: Element | null = null;
 
 // Created on the client only, because it reads browser globals.
 let consent: Consent | null = null;
+// True once this tab has loaded the tag.
+let analyticsLoaded = false;
 
 function createBrowserConsent() {
   return createConsent({
@@ -39,6 +44,53 @@ function createBrowserConsent() {
 
 function startGoogleAnalytics() {
   loadGoogleAnalytics(MEASUREMENT_ID, { document, window });
+  analyticsLoaded = true;
+}
+
+function stopGoogleAnalytics() {
+  disableGoogleAnalytics(window, MEASUREMENT_ID);
+  // For a recorded denial or a privacy signal: cookies may have been written
+  // again before this tab stopped. A missing choice keeps them, because it can
+  // be the first half of another tab saving a new grant.
+  if (consent?.status !== "unset") {
+    consent?.clearCookies();
+  }
+}
+
+function hideConsentUi() {
+  analyticsAvailable.value = false;
+  bannerOpen.value = false;
+}
+
+// Brings this tab in line with a choice made elsewhere. A grant never loads the
+// tag here; it only resumes one already loaded, because another tab saves a
+// choice by removing the old one first, which would otherwise leave this tab
+// stopped.
+function applyStoredChoice() {
+  if (consent?.status !== "granted") {
+    stopGoogleAnalytics();
+    return;
+  }
+  if (analyticsLoaded) {
+    startGoogleAnalytics();
+  }
+}
+
+// The "storage" event reports changes made by other tabs only. A null key means
+// storage was cleared.
+function followChoiceFromOtherTab(event: StorageEvent) {
+  if (event.key !== null && event.key !== CONSENT_STORAGE_KEY) {
+    return;
+  }
+  applyStoredChoice();
+}
+
+// A page restored from the back/forward cache got no "storage" events meanwhile.
+function recheckChoiceOnRestore(event: PageTransitionEvent) {
+  if (!event.persisted) {
+    return;
+  }
+  applyStoredChoice();
 }
 
 // Called once from the root layout's onMounted.
@@ -52,6 +104,8 @@ export function initAnalyticsConsent() {
   if (!analyticsAvailable.value) {
     return;
   }
+  window.addEventListener("storage", followChoiceFromOtherTab);
+  window.addEventListener("pageshow", recheckChoiceOnRestore);
   if (consent.status === "granted") {
     startGoogleAnalytics();
   } else {
@@ -66,7 +120,12 @@ export function acceptAnalytics() {
   if (!consent || !analyticsAvailable.value) {
     return;
   }
-  consent.grant();
+  // A privacy signal can appear after the page loaded; grant() then stores
+  // nothing.
+  if (consent.grant() === "signal") {
+    hideConsentUi();
+    return;
+  }
   startGoogleAnalytics();
   bannerOpen.value = false;
 }

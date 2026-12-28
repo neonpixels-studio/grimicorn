@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  it,
+  expect,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { stubPrivacySignal } from "@neon-pixels/consent/testing";
 
 const MEASUREMENT_ID = "G-CTRL123";
@@ -39,11 +47,25 @@ function storedChoice() {
   return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
 }
 
+// Each test loads a fresh module on a shared window, so its window listeners
+// have to be removed or earlier modules keep reacting.
+let addEventListenerSpy: MockInstance<Window["addEventListener"]>;
+
+const CONTROLLER_EVENTS = ["storage", "pageshow"];
+
+function removeControllerListeners() {
+  addEventListenerSpy.mock.calls
+    .filter(([type]) => CONTROLLER_EVENTS.includes(type))
+    .forEach(([type, listener]) => window.removeEventListener(type, listener));
+}
+
 beforeEach(() => {
   localStorage.clear();
+  addEventListenerSpy = vi.spyOn(window, "addEventListener");
 });
 
 afterEach(() => {
+  removeControllerListeners();
   gaScripts().forEach((script) => script.remove());
   document.cookie = "_ga=; max-age=0; path=/";
   document.cookie = "_ga_ABC123=; max-age=0; path=/";
@@ -253,5 +275,174 @@ describe("accept, withdraw, and reopen", () => {
 
     expect(gaScripts()).toHaveLength(0);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+});
+
+// What the browser fires in this tab after another tab changes storage.
+function announceStorageChange(key: string | null) {
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+}
+
+async function loadGrantedTab() {
+  storeChoice("granted");
+  const controller = await loadController();
+  controller.initAnalyticsConsent();
+  return controller;
+}
+
+describe("a choice changed in another tab", () => {
+  it("stops GA after a withdrawal and records nothing new", async () => {
+    await loadGrantedTab();
+    storeChoice("denied");
+    const stored = localStorage.getItem(STORAGE_KEY);
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaDisabled()).toBe(true);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
+  });
+
+  it("clears GA cookies written again after a withdrawal", async () => {
+    await loadGrantedTab();
+    storeChoice("denied");
+    document.cookie = "_ga=1; path=/";
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(hasGaCookie()).toBe(false);
+  });
+
+  it("keeps GA cookies when the choice is only removed", async () => {
+    await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+    document.cookie = "_ga=1; path=/";
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(hasGaCookie()).toBe(true);
+  });
+
+  it("stops GA when the stored choice is removed", async () => {
+    await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaDisabled()).toBe(true);
+  });
+
+  it("stops GA when storage is cleared", async () => {
+    await loadGrantedTab();
+    localStorage.clear();
+
+    announceStorageChange(null);
+
+    expect(gaDisabled()).toBe(true);
+  });
+
+  it("ignores an unrelated key", async () => {
+    await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+
+    announceStorageChange("grimicorn:unrelated");
+
+    expect(gaDisabled()).toBe(false);
+  });
+
+  it("keeps GA running while the stored choice is still granted", async () => {
+    await loadGrantedTab();
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaDisabled()).toBe(false);
+  });
+
+  it("resumes the loaded tag when the choice is granted again", async () => {
+    await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+    announceStorageChange(STORAGE_KEY);
+    storeChoice("granted");
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaDisabled()).toBe(false);
+    expect(gaScripts()).toHaveLength(1);
+  });
+
+  it("loads nothing in a tab that never loaded analytics", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    storeChoice("denied");
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaScripts()).toHaveLength(0);
+    expect(analyticsWindow().dataLayer).toBeUndefined();
+  });
+
+  it("does not load analytics after a grant in another tab", async () => {
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    localStorage.removeItem(STORAGE_KEY);
+    announceStorageChange(STORAGE_KEY);
+    storeChoice("granted");
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(gaScripts()).toHaveLength(0);
+    expect(analyticsWindow().dataLayer).toBeUndefined();
+  });
+});
+
+function showPage(persisted: boolean) {
+  window.dispatchEvent(
+    Object.assign(new Event("pageshow"), { persisted }) as PageTransitionEvent,
+  );
+}
+
+describe("a page shown again", () => {
+  it("stops GA when restored from the back/forward cache after a withdrawal", async () => {
+    await loadGrantedTab();
+    storeChoice("denied");
+
+    showPage(true);
+
+    expect(gaDisabled()).toBe(true);
+  });
+
+  it("stops GA and clears its cookies when a privacy signal appeared", async () => {
+    const privacyNavigator = stubPrivacySignal({});
+    vi.stubGlobal("navigator", privacyNavigator);
+    await loadGrantedTab();
+    Object.assign(privacyNavigator, { globalPrivacyControl: true });
+    document.cookie = "_ga=1; path=/";
+
+    showPage(true);
+
+    expect(gaDisabled()).toBe(true);
+    expect(hasGaCookie()).toBe(false);
+  });
+
+  it("does not start GA on accept once a privacy signal appeared", async () => {
+    const privacyNavigator = stubPrivacySignal({});
+    vi.stubGlobal("navigator", privacyNavigator);
+    const controller = await loadController();
+    controller.initAnalyticsConsent();
+    Object.assign(privacyNavigator, { globalPrivacyControl: true });
+
+    controller.acceptAnalytics();
+
+    expect(gaScripts()).toHaveLength(0);
+    expect(controller.analyticsAvailable.value).toBe(false);
+    expect(controller.bannerOpen.value).toBe(false);
+  });
+
+  it("ignores a pageshow that is not a restore", async () => {
+    await loadGrantedTab();
+    storeChoice("denied");
+
+    showPage(false);
+
+    expect(gaDisabled()).toBe(false);
   });
 });

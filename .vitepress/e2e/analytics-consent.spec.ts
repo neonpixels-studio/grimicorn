@@ -141,3 +141,70 @@ test("deciding on the first-visit banner with the keyboard does not drop focus t
   const focusedTag = await page.evaluate(() => document.activeElement?.id);
   expect(focusedTag).toBe("main-content");
 });
+
+function gaDisableFlags(page: Page) {
+  return page.evaluate(() =>
+    Object.entries(window)
+      .filter(([name]) => name.startsWith("ga-disable-"))
+      .map(([, value]) => value),
+  );
+}
+
+async function openSecondTabAfterAccepting(page: Page) {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "accept" }).click();
+  const otherTab = await page.context().newPage();
+  await otherTab.route(GTAG_URL_PATTERN, (route) =>
+    route.fulfill({ contentType: "text/javascript", body: "" }),
+  );
+  await otherTab.goto("/", { waitUntil: "networkidle" });
+  await waitForConsentUi(otherTab);
+  expect(await gaDisableFlags(otherTab)).toEqual([false]);
+  return otherTab;
+}
+
+async function chooseAgain(page: Page, choice: "accept" | "decline") {
+  await page.getByRole("button", { name: FOOTER_LINK_NAME }).click();
+  await page.getByRole("button", { name: choice }).click();
+}
+
+test("declining in one tab stops Google Analytics in another", async ({
+  page,
+}) => {
+  const otherTab = await openSecondTabAfterAccepting(page);
+
+  await chooseAgain(page, "decline");
+
+  await expect.poll(() => gaDisableFlags(otherTab)).toEqual([true]);
+});
+
+test("clearing storage in one tab stops Google Analytics in another", async ({
+  page,
+}) => {
+  const otherTab = await openSecondTabAfterAccepting(page);
+
+  await page.evaluate(() => localStorage.clear());
+
+  await expect.poll(() => gaDisableFlags(otherTab)).toEqual([true]);
+});
+
+test("accepting again in one tab leaves Google Analytics on in another", async ({
+  page,
+}) => {
+  const otherTab = await openSecondTabAfterAccepting(page);
+
+  await chooseAgain(page, "accept");
+  // A later, unrelated write proves the earlier storage events have arrived.
+  await otherTab.evaluate(() => {
+    window.addEventListener("storage", (event) => {
+      document.body.dataset.lastStorageKey = event.key ?? "";
+    });
+  });
+  await page.evaluate(() => localStorage.setItem("e2e:marker", "1"));
+  await expect(otherTab.locator("body")).toHaveAttribute(
+    "data-last-storage-key",
+    "e2e:marker",
+  );
+
+  expect(await gaDisableFlags(otherTab)).toEqual([false]);
+});
