@@ -334,6 +334,8 @@ describe("motion-still variant", () => {
 // utilities set the individual `translate` property, not `transform`. Reduced
 // motion keeps the fade but must neither animate nor change the vertical
 // offset, so the toast doesn't snap down 10px at full opacity when it hides.
+// Both also ease `filter` over the same 0.4s as .gx-page, so rave mode switches
+// the toast and the page together.
 describe("rave toast transition", () => {
   const cssWithoutComments = stripComments(readStyleCss());
   const RAVE_RULE_PATTERN = /(?<=(?:^|[{}])\s*)\.rave-toast\s*\{([^}]*)\}/g;
@@ -369,7 +371,7 @@ describe("rave toast transition", () => {
     expect(baseRule, ".rave-toast rule not found").toBeDefined();
     const declarations = stripWhitespace(baseRule![1]);
     expect(declarations).toContain(
-      "transition:opacity0.35sease,translate0.35sease;",
+      "transition:opacity0.35sease,translate0.35sease,filter0.4sease;",
     );
     expect(declarations).not.toContain("transform");
   });
@@ -381,7 +383,9 @@ describe("rave toast transition", () => {
       ".rave-toast guard not inside a reduced-motion block",
     ).toBeDefined();
     const declarations = stripWhitespace(guard!.declarations!);
-    expect(declarations).toContain("transition:opacity0.35sease;");
+    expect(declarations).toContain(
+      "transition:opacity0.35sease,filter0.4sease;",
+    );
     expect(declarations).toContain("translate:-50%0;");
     // Depth 1 means only the @media is open at the rule: no @layer wrapper
     // inside or outside it, which would let Tailwind's utilities win.

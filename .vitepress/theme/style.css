@@ -197,7 +197,8 @@ body {
   box-shadow: 0 0 40px rgba(168, 85, 247, 0.6);
   transition:
     opacity 0.35s ease,
-    translate 0.35s ease;
+    translate 0.35s ease,
+    filter 0.4s ease;
 }
 
 .animate-blink {
@@ -245,7 +246,9 @@ body {
    so the toast doesn't snap 10px down at full opacity when it hides. */
 @media (prefers-reduced-motion: reduce) {
   .rave-toast {
-    transition: opacity 0.35s ease;
+    transition:
+      opacity 0.35s ease,
+      filter 0.4s ease;
     translate: -50% 0;
   }
 }

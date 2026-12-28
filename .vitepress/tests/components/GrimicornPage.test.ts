@@ -55,16 +55,24 @@ async function pressSequence(wrapper: GrimicornWrapper, keys: string[]) {
   await wrapper.vm.$nextTick();
 }
 
+// The component renders two roots (the filtered page and the toast beside it),
+// so wrapper.element is not the page itself.
+function getPageRoot(wrapper: GrimicornWrapper) {
+  return wrapper.get<HTMLElement>(".gx-page");
+}
+
 function getPageFilter(wrapper: GrimicornWrapper) {
-  return wrapper.element.style.filter;
+  return getPageRoot(wrapper).element.style.filter;
 }
 
 function getRainbowDuration(wrapper: GrimicornWrapper) {
-  return wrapper.element.style.getPropertyValue("--gx-rainbow-dur");
+  return getPageRoot(wrapper).element.style.getPropertyValue(
+    "--gx-rainbow-dur",
+  );
 }
 
 function getGlowDuration(wrapper: GrimicornWrapper) {
-  return wrapper.element.style.getPropertyValue("--gx-glow-dur");
+  return getPageRoot(wrapper).element.style.getPropertyValue("--gx-glow-dur");
 }
 
 function findToast(wrapper: GrimicornWrapper) {
@@ -634,6 +642,23 @@ describe("GrimicornPage", () => {
 
     await pressSequence(wrapper, KONAMI_SEQUENCE.slice(1));
     expect(getPageFilter(wrapper)).toBe(RAVE_FILTER);
+
+    wrapper.unmount();
+  });
+
+  it("keeps the toast outside the filtered page root while giving it the same filter", async () => {
+    const wrapper = shallowMount(GrimicornPage, { attachTo: document.body });
+    await wrapper.vm.$nextTick();
+    const toast = wrapper.get<HTMLElement>(".rave-toast").element;
+    const raveButton = findRaveButton(wrapper);
+
+    expect(getPageRoot(wrapper).element.contains(toast)).toBe(false);
+
+    await raveButton.trigger("click");
+    expect(toast.style.filter).toBe(RAVE_FILTER);
+
+    await raveButton.trigger("click");
+    expect(toast.style.filter).toBe(DEFAULT_FILTER);
 
     wrapper.unmount();
   });
@@ -1723,13 +1748,13 @@ describe("GrimicornPage", () => {
       mockAnimationFrame();
       const wrapper = shallowMount(GrimicornPage);
       await wrapper.vm.$nextTick();
-      expect(wrapper.classes()).not.toContain("gx-paused");
+      expect(getPageRoot(wrapper).classes()).not.toContain("gx-paused");
 
       await findPauseButton(wrapper).trigger("click");
-      expect(wrapper.classes()).toContain("gx-paused");
+      expect(getPageRoot(wrapper).classes()).toContain("gx-paused");
 
       await findPauseButton(wrapper).trigger("click");
-      expect(wrapper.classes()).not.toContain("gx-paused");
+      expect(getPageRoot(wrapper).classes()).not.toContain("gx-paused");
 
       wrapper.unmount();
     });

@@ -104,6 +104,19 @@ test("the home footer controls clear the open banner at the end of the page", as
   );
 });
 
+// Polls: the toast slides up into place after rave mode starts.
+test("the rave toast clears the open banner", async ({ page }) => {
+  const banner = await openPageWithBanner(page, "/");
+
+  await page.getByRole("button", { name: "colorful" }).click();
+
+  const toast = page.locator(".rave-toast");
+  await expect(toast).toHaveClass(/opacity-100/);
+  await expect
+    .poll(() => measureOverlap(toast, banner))
+    .toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX);
+});
+
 test("the last privacy paragraph clears the open banner at the end of the page", async ({
   page,
 }) => {
