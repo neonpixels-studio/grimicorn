@@ -16,15 +16,23 @@ const PLAYWRIGHT_OUTPUT_PROBES = [
   "test-results/src-exclude-probe/error-context.md",
 ].map((path) => resolve(PROJECT_ROOT, path));
 
+// The probes plus whichever directories had to be created to hold them, so a
+// real report already on disk survives the cleanup.
+const createdPaths: string[] = [];
+
 function writeProbe(path: string) {
-  mkdirSync(dirname(path), { recursive: true });
+  const createdDirectory = mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, "# probe\n");
+  createdPaths.push(path);
+  if (createdDirectory) {
+    createdPaths.push(createdDirectory);
+  }
 }
 
 afterEach(() => {
-  [LOCAL_NOTE_PROBE, ...PLAYWRIGHT_OUTPUT_PROBES].forEach((path) =>
-    rmSync(path, { force: true }),
-  );
+  createdPaths
+    .splice(0)
+    .forEach((path) => rmSync(path, { recursive: true, force: true }));
 });
 
 describe("VitePress srcExclude", () => {
