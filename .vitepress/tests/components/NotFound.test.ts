@@ -192,6 +192,25 @@ describe("NotFound pause control (WCAG 2.2.2)", () => {
     wrapper.unmount();
   });
 
+  it("clears the announcement when the control returns, so a later removal is announced again", async () => {
+    const { setReducedMotion } = stubReducedMotion(false);
+    const wrapper = await mountNotFound();
+    const announcement = wrapper.find(".pause-focus-announcement");
+    wrapper.find<HTMLButtonElement>("button.pause-toggle").element.focus();
+    setReducedMotion(true);
+    await nextTick();
+
+    setReducedMotion(false);
+    await nextTick();
+    expect(announcement.text()).toBe("");
+
+    wrapper.find<HTMLButtonElement>("button.pause-toggle").element.focus();
+    setReducedMotion(true);
+    await nextTick();
+    expect(announcement.text()).toBe(PAUSE_CONTROL_REMOVED_ANNOUNCEMENT);
+    wrapper.unmount();
+  });
+
   it("leaves focus alone when the removed control did not hold it", async () => {
     const { setReducedMotion } = stubReducedMotion(false);
     const wrapper = await mountNotFound();

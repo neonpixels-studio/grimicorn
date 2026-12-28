@@ -45,6 +45,9 @@ function toggleContentPaused() {
 // whether it held focus. Focus is only moved when it did.
 function redirectFocusFromHiddenPauseControl(allowed: boolean) {
   if (allowed) {
+    // Cleared so the message does not linger, and so a later removal changes
+    // the live region again and is announced.
+    focusMoveAnnouncement.value = "";
     return;
   }
   if (

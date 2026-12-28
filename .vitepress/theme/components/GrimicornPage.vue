@@ -396,6 +396,9 @@ function toggleContentPaused() {
 // otherwise leave focus alone rather than yanking it from wherever it sits.
 function redirectFocusFromHiddenPauseControl(canAutoAdvance: boolean) {
   if (canAutoAdvance) {
+    // Cleared so the message does not linger, and so a later removal changes
+    // the live region again and is announced.
+    focusMoveAnnouncement.value = "";
     return;
   }
   // When the control was never rendered, pauseControlRef.value is null; the
