@@ -34,7 +34,7 @@ export const PAGE_LASTMOD: Record<string, PageLastmod> = {
       ".vitepress/theme/constants.ts",
     ],
     sourceHash:
-      "77b19316d98d94627b169044e1c9e36975cc861cf429709db8b6782dbc6261b0",
+      "60facd4234103e54f241f85875947fb1a32650d1e263df434511dbe6cda665ac",
   },
   [PRIVACY_PAGE_PATH]: {
     lastmod: "2026-12-23",
@@ -46,7 +46,7 @@ export const PAGE_LASTMOD: Record<string, PageLastmod> = {
       ".vitepress/theme/analytics/consent-controller.ts",
     ],
     sourceHash:
-      "1fdbd48e990cd755e2001c1c4d10fcb546f81e7e0e99dae025e962c41c65fd04",
+      "b17f451575fa3f6feebf69ea9dca79646af2a52ed07b4c9a9282013f8b39960f",
   },
 };
 
