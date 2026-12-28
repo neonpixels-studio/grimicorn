@@ -6,7 +6,9 @@ import {
   AGENTS_REPO_URL,
   GITHUB_PROFILE_URL,
   MAIN_CONTENT_ID,
+  PAUSE_CONTROL_REMOVED_ANNOUNCEMENT,
   PRIVACY_PAGE_PATH,
+  REDUCED_MOTION_QUERY,
 } from "../constants";
 import ConsentManageLink from "./ConsentManageLink.vue";
 import { createKonamiMatcher } from "../konami";
@@ -50,7 +52,6 @@ const AGENT_PREREQUISITES = [
   "Node repos with lint + test scripts and a CI workflow",
 ];
 
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 // Gates the cursor-linked parallax loop on pointer capability: a touch/coarse
 // pointer (or no hover-capable pointer at all) can never produce the mousemove
 // events the loop reacts to, so starting it there just burns CPU/battery on an
@@ -60,13 +61,6 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 // precise mouse behind a coarse-reporting proxy is rare but not worth
 // special-casing.
 const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
-
-// Announced through the visually-hidden live region when the pause control is
-// removed while it holds keyboard focus and focus is redirected to the
-// window-chrome title. Without this, screen-reader users hear focus jump to an
-// unrelated element with no explanation for why.
-const PAUSE_CONTROL_REMOVED_ANNOUNCEMENT =
-  "Animations stopped, so the pause control was removed. Focus moved to the terminal window title.";
 
 // The two auto-advancing content swaps (tagline rotation and chaos.log stream)
 // are themselves auto-updating motion (WCAG 2.2.2 Pause, Stop, Hide), so their

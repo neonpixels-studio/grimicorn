@@ -100,3 +100,37 @@ test("the pause control also rests the cursor parallax", async ({
   await pauseToggle.click();
   await expect(hero).toHaveAttribute("style", /translate\(/);
 });
+
+// The unknown route is served the generated 404.html (see serve-dist.mjs).
+const NOT_FOUND_PATH = "/no-such-page";
+
+test("the 404 page pause control stops its looping animations from the keyboard", async ({
+  page,
+}) => {
+  await page.goto(NOT_FOUND_PATH);
+  const pauseToggle = page.getByRole("button", { name: PAUSE_TOGGLE_NAME });
+  await expect(pauseToggle).toBeVisible();
+  await expect.poll(() => countCssAnimations(page)).toBeGreaterThan(0);
+
+  await pauseToggle.press("Enter");
+  await expect(pauseToggle).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => countCssAnimations(page)).toBe(0);
+
+  await pauseToggle.press("Space");
+  await expect(pauseToggle).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => countCssAnimations(page)).toBeGreaterThan(0);
+});
+
+test("the 404 page is still under reduced motion, with no pause control", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(NOT_FOUND_PATH);
+  // The terminal trace shows the requested path only after hydration.
+  await expect(page.getByText(NOT_FOUND_PATH).first()).toBeVisible();
+
+  await expect.poll(() => countCssAnimations(page)).toBe(0);
+  await expect(
+    page.getByRole("button", { name: PAUSE_TOGGLE_NAME }),
+  ).toHaveCount(0);
+});
