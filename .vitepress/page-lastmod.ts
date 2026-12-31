@@ -46,7 +46,7 @@ export const PAGE_LASTMOD: Record<string, PageLastmod> = {
       ".vitepress/theme/analytics/consent-controller.ts",
     ],
     sourceHash:
-      "b17f451575fa3f6feebf69ea9dca79646af2a52ed07b4c9a9282013f8b39960f",
+      "9683ddf80145ce4148830a825c0b7955117d1b395a4246042615a29211b0b408",
   },
 };
 

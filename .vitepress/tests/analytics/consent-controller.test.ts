@@ -394,6 +394,82 @@ describe("a choice changed in another tab", () => {
   });
 });
 
+async function loadPromptingTab() {
+  const controller = await loadController();
+  controller.initAnalyticsConsent();
+  return controller;
+}
+
+describe("the banner when another tab records a choice", () => {
+  it.each(["granted", "denied"])(
+    "closes the first-visit prompt after a %s choice",
+    async (choice) => {
+      const controller = await loadPromptingTab();
+      storeChoice(choice);
+
+      announceStorageChange(STORAGE_KEY);
+
+      expect(controller.bannerOpen.value).toBe(false);
+    },
+  );
+
+  it("keeps the prompt open while the choice is unset", async () => {
+    const controller = await loadPromptingTab();
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(controller.bannerOpen.value).toBe(true);
+  });
+
+  it("does not reopen a closed banner while the choice is unset", async () => {
+    const controller = await loadGrantedTab();
+    localStorage.removeItem(STORAGE_KEY);
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(controller.bannerOpen.value).toBe(false);
+  });
+
+  it("keeps the prompt open after an unrelated key changes", async () => {
+    const controller = await loadPromptingTab();
+    storeChoice("denied");
+
+    announceStorageChange("grimicorn:unrelated");
+
+    expect(controller.bannerOpen.value).toBe(true);
+  });
+
+  it("keeps a reopened banner open", async () => {
+    const controller = await loadGrantedTab();
+    controller.reopenAnalyticsChoice(null);
+    storeChoice("denied");
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(controller.bannerOpen.value).toBe(true);
+    expect(gaDisabled()).toBe(true);
+  });
+
+  it("keeps the prompt open once the visitor reopens it from the link", async () => {
+    const controller = await loadPromptingTab();
+    controller.reopenAnalyticsChoice(null);
+    storeChoice("granted");
+
+    announceStorageChange(STORAGE_KEY);
+
+    expect(controller.bannerOpen.value).toBe(true);
+  });
+
+  it("closes the prompt on a restore from the back/forward cache", async () => {
+    const controller = await loadPromptingTab();
+    storeChoice("denied");
+
+    showPage(true);
+
+    expect(controller.bannerOpen.value).toBe(false);
+  });
+});
+
 function showPage(persisted: boolean) {
   window.dispatchEvent(
     Object.assign(new Event("pageshow"), { persisted }) as PageTransitionEvent,

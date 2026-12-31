@@ -142,6 +142,21 @@ test("deciding on the first-visit banner with the keyboard does not drop focus t
   expect(focusedTag).toBe("main-content");
 });
 
+test("answering the first-visit banner closes it in another tab", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/", { waitUntil: "networkidle" });
+  const otherBanner = otherTab.getByRole("region", { name: BANNER_NAME });
+  await otherBanner.getByRole("button", { name: "decline" }).focus();
+
+  await page.getByRole("button", { name: "decline" }).click();
+
+  await expect(otherBanner).toBeHidden();
+  await expect(otherTab.locator("#main-content")).toBeFocused();
+});
+
 function gaDisableFlags(page: Page) {
   return page.evaluate(() =>
     Object.entries(window)
