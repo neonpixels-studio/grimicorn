@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
+import { linkTabKeyFor } from "./link-tab-key";
 
 // `npm run e2e` builds with CONTEXT=production, so the consent flow ships.
 // Requests to Google are fulfilled with an empty script, never sent for real.
@@ -207,4 +208,39 @@ test("accepting again in one tab leaves Google Analytics on in another", async (
   );
 
   expect(await gaDisableFlags(otherTab)).toEqual([false]);
+});
+
+// The unknown route is served the generated 404.html (see serve-dist.mjs).
+const NOT_FOUND_PATH = "/no-such-page";
+
+test("the 404 links are reachable by keyboard and reopen the choice", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto(NOT_FOUND_PATH, { waitUntil: "networkidle" });
+  const footer = page.getByRole("contentinfo");
+  const privacyLink = footer.getByRole("link", { name: "privacy" });
+  const choiceLink = footer.getByRole("button", { name: FOOTER_LINK_NAME });
+  const banner = page.getByRole("region", { name: BANNER_NAME });
+  // Both show while the first-visit banner is still unanswered.
+  await expect(banner).toBeVisible();
+  await expect(privacyLink).toBeVisible();
+  await expect(choiceLink).toBeVisible();
+
+  await banner.getByRole("button", { name: "decline" }).click();
+  await expect(banner).toBeHidden();
+  await expect(privacyLink).toBeVisible();
+
+  const tabKey = linkTabKeyFor(browserName);
+  await page.getByRole("button", { name: PAUSE_TOGGLE_NAME }).focus();
+  await page.keyboard.press(tabKey);
+  await expect(privacyLink).toBeFocused();
+  await page.keyboard.press(tabKey);
+  await expect(choiceLink).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(banner).toBeFocused();
+  await banner.getByRole("button", { name: "decline" }).press("Enter");
+  await expect(banner).toBeHidden();
+  await expect(choiceLink).toBeFocused();
 });

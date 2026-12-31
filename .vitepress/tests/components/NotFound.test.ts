@@ -1,13 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { shallowMount } from "@vue/test-utils";
+import { mount, shallowMount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import NotFound from "@components/NotFound.vue";
 import {
   GITHUB_PROFILE_URL,
   MAIN_CONTENT_ID,
+  MANAGE_CHOICE_LABEL,
   PAUSE_CONTROL_REMOVED_ANNOUNCEMENT,
+  PRIVACY_PAGE_PATH,
   REDUCED_MOTION_QUERY,
 } from "@theme/constants";
+import ConsentManageLink from "@components/ConsentManageLink.vue";
+import * as consentController from "@theme/analytics/consent-controller";
 
 // Matches any absolute URL (has a scheme, e.g. "https:", "mailto:") or a
 // protocol-relative URL ("//host/..."). Matching by scheme presence rather
@@ -232,5 +236,60 @@ describe("NotFound pause control (WCAG 2.2.2)", () => {
 
     wrapper.unmount();
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe("NotFound privacy and analytics choice links", () => {
+  afterEach(() => {
+    consentController.analyticsAvailable.value = false;
+    consentController.bannerOpen.value = false;
+    consentController.clearReopenTrigger();
+  });
+
+  function findChoiceButton(wrapper: ReturnType<typeof mount>) {
+    return wrapper
+      .findAll("footer button")
+      .find((button) => button.text() === MANAGE_CHOICE_LABEL);
+  }
+
+  it.each([
+    ["before the visitor answers the banner", true],
+    ["after the visitor has answered", false],
+  ])("shows both links %s", async (_case, bannerOpen) => {
+    consentController.analyticsAvailable.value = true;
+    consentController.bannerOpen.value = bannerOpen;
+    const wrapper = mount(NotFound);
+    await nextTick();
+
+    const privacyLink = wrapper.find(`footer a[href="${PRIVACY_PAGE_PATH}"]`);
+    expect(privacyLink.text()).toBe("privacy");
+    expect(wrapper.findComponent(ConsentManageLink).exists()).toBe(true);
+    expect(findChoiceButton(wrapper)).toBeDefined();
+    wrapper.unmount();
+  });
+
+  it("reopens the consent banner from the analytics choice link", async () => {
+    consentController.analyticsAvailable.value = true;
+    const wrapper = mount(NotFound);
+    await nextTick();
+
+    await findChoiceButton(wrapper)?.trigger("click");
+
+    expect(consentController.bannerOpen.value).toBe(true);
+    expect(consentController.reopenTrigger).toBe(
+      findChoiceButton(wrapper)?.element,
+    );
+    wrapper.unmount();
+  });
+
+  it("keeps the privacy link when analytics is unavailable", async () => {
+    const wrapper = mount(NotFound);
+    await nextTick();
+
+    expect(wrapper.find(`footer a[href="${PRIVACY_PAGE_PATH}"]`).exists()).toBe(
+      true,
+    );
+    expect(findChoiceButton(wrapper)).toBeUndefined();
+    wrapper.unmount();
   });
 });

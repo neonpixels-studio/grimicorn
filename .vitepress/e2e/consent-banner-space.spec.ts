@@ -104,6 +104,23 @@ test("the home footer controls clear the open banner at the end of the page", as
   );
 });
 
+test("the 404 footer controls clear the open banner at the end of the page", async ({
+  page,
+}) => {
+  const banner = await openPageWithBanner(page, "/no-such-page");
+  await scrollToEnd(page);
+
+  const footer = page.getByRole("contentinfo");
+  await expectAboveBanner(
+    footer.getByRole("link", { name: "privacy" }),
+    banner,
+  );
+  await expectAboveBanner(
+    footer.getByRole("button", { name: FOOTER_LINK_NAME }),
+    banner,
+  );
+});
+
 // Polls: the toast slides up into place after rave mode starts.
 test("the rave toast clears the open banner", async ({ page }) => {
   const banner = await openPageWithBanner(page, "/");
