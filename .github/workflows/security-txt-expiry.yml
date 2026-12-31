@@ -25,7 +25,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # The only job that writes: it opens or updates the one tracking issue.
+    # Writes only to open, update or close the reminder issue.
     permissions:
       contents: read
       issues: write
@@ -50,3 +50,26 @@ jobs:
           ISSUE_TITLE: Renew the security.txt Expires date
           DUE: ${{ steps.check.outputs.due }}
         run: node scripts/sync-security-txt-issue.mjs
+
+  # A broken check or sync never opens the reminder, and a failed scheduled run
+  # only emails whoever last edited the cron, so keep a durable signal: open (or
+  # comment on) one tracking issue for this workflow.
+  notify-failure:
+    needs: [remind]
+    if: ${{ failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open or update the failure tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/report-workflow-failure.mjs
