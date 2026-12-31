@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  # Fails loudly when GitHub has paused the weekly security.yml schedule for
-  # inactivity (state "disabled_inactivity"); re-enable it from the Actions tab.
+  # Fails loudly when GitHub has paused a scheduled workflow for inactivity
+  # (state "disabled_inactivity"); re-enable it from the Actions tab.
   schedule-health:
     # Also on manual runs: one can stand in for a push run at the deploy gate.
     if: github.event_name != 'pull_request'
@@ -27,16 +27,31 @@ jobs:
       actions: read
 
     steps:
-      - name: Verify the security workflow schedule is active
+      - name: Verify the scheduled workflows are active
         env:
           GH_TOKEN: ${{ github.token }}
+          # Every workflow with a schedule trigger; schedule-health.test.ts
+          # fails when one is missing.
+          SCHEDULED_WORKFLOWS: security.yml security-txt-expiry.yml weekly-production-deploy.yml
         run: |
-          state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/security.yml" --jq .state)
-          echo "security.yml state: ${state}"
-          if [ "${state}" != "active" ]; then
-            echo "::error title=Security schedule paused::security.yml is '${state}', so the weekly scan is not running. Re-enable it in the Actions tab."
-            exit 1
-          fi
+          check_workflow() {
+            local workflow="$1" state
+            if ! state=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}" --jq .state); then
+              echo "::error title=Schedule state unreadable::Could not read the state of ${workflow}, so its schedule is unverified. See the gh error above."
+              return 1
+            fi
+            echo "${workflow} state: ${state}"
+            if [ "${state}" != "active" ]; then
+              echo "::error title=Scheduled workflow inactive::${workflow} is '${state}', so its schedule is not running. Re-enable it in the Actions tab."
+              return 1
+            fi
+          }
+
+          failed=0
+          for workflow in ${SCHEDULED_WORKFLOWS}; do
+            check_workflow "${workflow}" || failed=1
+          done
+          exit "${failed}"
 
   ci:
     runs-on: ubuntu-latest
