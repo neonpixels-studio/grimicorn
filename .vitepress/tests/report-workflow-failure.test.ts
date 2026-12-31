@@ -248,9 +248,24 @@ describe("security-txt-expiry.yml notify-failure wiring", () => {
   const job = readWorkflowJob(workflow, "notify-failure");
 
   it("watches the remind job, the only other job", () => {
+    const jobsSection = workflow.split(/^jobs:\r?\n/m)[1] ?? "";
+    const jobNames = [...jobsSection.matchAll(/^ {2}([\w-]+):/gm)].map(
+      (match) => match[1],
+    );
+    expect(jobNames).toEqual(["remind", "notify-failure"]);
     expect(job).toMatch(/^ {4}needs: \[remind\]$/m);
-    expect(readWorkflowJob(workflow, "remind")).not.toBe("");
   });
+
+  // A hung step has to end as a failure, not as a cancelled job.
+  it.each(["Check the Expires date", "Sync the tracking issue"])(
+    "limits the %s step below the job timeout",
+    (stepName) => {
+      const remind = readWorkflowJob(workflow, "remind");
+      const step = remind.split(`- name: ${stepName}`)[1]?.split("- name:")[0];
+      expect(step).toMatch(/^ {8}timeout-minutes: 2$/m);
+      expect(remind).toMatch(/^ {4}timeout-minutes: 5$/m);
+    },
+  );
 
   // failure() is false after a successful or skipped run, so nothing is opened.
   // always() or !cancelled() would break that.

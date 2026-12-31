@@ -37,6 +37,8 @@ jobs:
 
       - name: Check the Expires date
         id: check
+        # A step that hits its own limit fails the job, so notify-failure sees a hang.
+        timeout-minutes: 2
         env:
           ISSUE_BODY_FILE: ${{ runner.temp }}/issue-body.md
         run: node scripts/check-security-txt-expiry.mjs
@@ -44,6 +46,7 @@ jobs:
       # Due: open the tracking issue, or refresh the open one. Not due: close any open one,
       # since the Expires date was renewed.
       - name: Sync the tracking issue
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_BODY_FILE: ${{ runner.temp }}/issue-body.md
