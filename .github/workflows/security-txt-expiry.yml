@@ -24,7 +24,8 @@ jobs:
     # read that branch's file and could open a misleading issue.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Above the step limits combined, so a hung step times out before the job does.
+    timeout-minutes: 10
     # Writes only to open, update or close the reminder issue.
     permissions:
       contents: read
@@ -32,6 +33,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
 
