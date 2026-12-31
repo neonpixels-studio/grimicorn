@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
 import { linkTabKeyFor } from "./link-tab-key";
+import { NOT_FOUND_PATH } from "./not-found-path";
 
 // `npm run e2e` builds with CONTEXT=production, so the consent flow ships.
 // Requests to Google are fulfilled with an empty script, never sent for real.
@@ -209,9 +210,6 @@ test("accepting again in one tab leaves Google Analytics on in another", async (
 
   expect(await gaDisableFlags(otherTab)).toEqual([false]);
 });
-
-// The unknown route is served the generated 404.html (see serve-dist.mjs).
-const NOT_FOUND_PATH = "/no-such-page";
 
 test("the 404 links are reachable by keyboard and reopen the choice", async ({
   page,
