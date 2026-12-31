@@ -29,6 +29,9 @@ export let reopenTrigger: Element | null = null;
 let consent: Consent | null = null;
 // True once this tab has loaded the tag.
 let analyticsLoaded = false;
+// True once the visitor asks to change their choice; that banner waits for an
+// answer in this tab.
+let bannerReopened = false;
 
 function createBrowserConsent() {
   return createConsent({
@@ -62,11 +65,23 @@ function hideConsentUi() {
   bannerOpen.value = false;
 }
 
+// The first-visit prompt is answered once any tab records a choice. A missing
+// choice closes nothing: it can be another tab part way through saving one.
+function closeAnsweredPrompt() {
+  const choiceRecorded =
+    consent?.status === "granted" || consent?.status === "denied";
+  if (bannerReopened || !choiceRecorded) {
+    return;
+  }
+  bannerOpen.value = false;
+}
+
 // Brings this tab in line with a choice made elsewhere. A grant never loads the
 // tag here; it only resumes one already loaded, because another tab saves a
 // choice by removing the old one first, which would otherwise leave this tab
 // stopped.
 function applyStoredChoice() {
+  closeAnsweredPrompt();
   if (consent?.status !== "granted") {
     stopGoogleAnalytics();
     return;
@@ -145,6 +160,7 @@ export function declineAnalytics() {
 // closes. Passed explicitly because Safari does not focus buttons on click.
 export function reopenAnalyticsChoice(trigger: Element | null) {
   reopenTrigger = trigger;
+  bannerReopened = true;
   bannerOpen.value = true;
   reopenRequests.value += 1;
 }
