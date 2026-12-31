@@ -70,7 +70,9 @@ const CONTACT_EMAIL = "hello@grimicorn.dev";
             <code>{{ consentStorageKey(CONSENT_APP_NAME) }}</code>) for
             {{ CONSENT_LIFETIME_DAYS }} days, after which the banner asks again.
             To change it, use the &ldquo;{{ MANAGE_CHOICE_LABEL }}&rdquo; link
-            in the footer of the home page<template v-if="analyticsAvailable">
+            in the footer of the home page or the 404 page<template
+              v-if="analyticsAvailable"
+            >
               or here: <ConsentManageLink /></template
             >. Declining after accepting stops further analytics requests and
             clears the Google Analytics cookies on this domain and its parent
