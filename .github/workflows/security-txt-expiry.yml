@@ -24,8 +24,46 @@ jobs:
     # read that branch's file and could open a misleading issue.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Above the step limits combined, so a hung step times out before the job does.
+    timeout-minutes: 10
+    # Writes only to open, update or close the reminder issue.
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+
+      - name: Check the Expires date
+        id: check
+        # A step that hits its own limit fails the job, so notify-failure sees a hang.
+        timeout-minutes: 2
+        env:
+          ISSUE_BODY_FILE: ${{ runner.temp }}/issue-body.md
+        run: node scripts/check-security-txt-expiry.mjs
+
+      # Due: open the tracking issue, or refresh the open one. Not due: close any open one,
+      # since the Expires date was renewed.
+      - name: Sync the tracking issue
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_BODY_FILE: ${{ runner.temp }}/issue-body.md
+          ISSUE_TITLE: Renew the security.txt Expires date
+          DUE: ${{ steps.check.outputs.due }}
+        run: node scripts/sync-security-txt-issue.mjs
+
+  # A broken check or sync never opens the reminder, and a failed scheduled run
+  # only emails whoever last edited the cron, so keep a durable signal: open (or
+  # comment on) one tracking issue for this workflow.
+  notify-failure:
+    needs: [remind]
+    if: ${{ failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
-    # The only job that writes: it opens or updates the one tracking issue.
     permissions:
       contents: read
       issues: write
@@ -35,18 +73,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check the Expires date
-        id: check
-        env:
-          ISSUE_BODY_FILE: ${{ runner.temp }}/issue-body.md
-        run: node scripts/check-security-txt-expiry.mjs
-
-      # Due: open the tracking issue, or refresh the open one. Not due: close any open one,
-      # since the Expires date was renewed.
-      - name: Sync the tracking issue
+      - name: Open or update the failure tracking issue
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_BODY_FILE: ${{ runner.temp }}/issue-body.md
-          ISSUE_TITLE: Renew the security.txt Expires date
-          DUE: ${{ steps.check.outputs.due }}
-        run: node scripts/sync-security-txt-issue.mjs
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/report-workflow-failure.mjs

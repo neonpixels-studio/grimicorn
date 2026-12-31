@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { readWorkflowJob } from "./helpers/workflow-job";
 import {
   FAILURE_LABEL,
   WorkflowFailureReportError,
@@ -196,13 +197,15 @@ describe("main", () => {
 });
 
 // Other jobs that may also hold issues: write: the reusable deploy call files its
-// own failure issue, so it needs the scope the reusable workflow requests.
+// own failure issue, so it needs the scope the reusable workflow requests, and
+// the security.txt remind job manages its reminder issue.
 const OTHER_JOB_ISSUES_WRITE_COUNT: Record<string, number> = {
   "weekly-production-deploy.yml": 1,
   "security.yml": 0,
+  "security-txt-expiry.yml": 1,
 };
 
-describe.each(["weekly-production-deploy.yml", "security.yml"])(
+describe.each(Object.keys(OTHER_JOB_ISSUES_WRITE_COUNT))(
   "%s failure notification job",
   (fileName) => {
     const workflow = readFileSync(resolve(WORKFLOWS_DIR, fileName), "utf8");
@@ -236,3 +239,55 @@ describe.each(["weekly-production-deploy.yml", "security.yml"])(
     });
   },
 );
+
+describe("security-txt-expiry.yml notify-failure wiring", () => {
+  const workflow = readFileSync(
+    resolve(WORKFLOWS_DIR, "security-txt-expiry.yml"),
+    "utf8",
+  );
+  const job = readWorkflowJob(workflow, "notify-failure");
+
+  it("watches the remind job, the only other job", () => {
+    const jobsSection = workflow.split(/^jobs:\r?\n/m)[1] ?? "";
+    const jobNames = [...jobsSection.matchAll(/^ {2}([\w-]+):/gm)].map(
+      (match) => match[1],
+    );
+    expect(jobNames).toEqual(["remind", "notify-failure"]);
+    expect(job).toMatch(/^ {4}needs: \[remind\]$/m);
+  });
+
+  // A hung step has to end as a failure, not as a cancelled job.
+  it("times out every remind step before the job itself", () => {
+    const remind = readWorkflowJob(workflow, "remind");
+    const steps = (remind.split(/^ {4}steps:\r?\n/m)[1] ?? "").split(
+      /^ {6}- /m,
+    );
+    const stepLimits = steps
+      .slice(1)
+      .map((step) =>
+        Number(step.match(/^ {8}timeout-minutes: (\d+)$/m)?.[1] ?? NaN),
+      );
+    const jobLimit = Number(remind.match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
+
+    expect(stepLimits.length).toBeGreaterThan(0);
+    expect(stepLimits.reduce((total, limit) => total + limit, 0)).toBeLessThan(
+      jobLimit,
+    );
+  });
+
+  // failure() is false after a successful or skipped run, so nothing is opened.
+  // always() or !cancelled() would break that.
+  it("is gated on failure() alone", () => {
+    expect(job).toMatch(
+      /^ {4}if: \$\{\{ failure\(\) && github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main' \}\}$/m,
+    );
+  });
+
+  it("asks for no permission beyond reading contents and writing issues", () => {
+    const permissions = job.match(/^ {4}permissions:\n((?: {6}.+\n)+)/m)?.[1];
+    expect(permissions?.trim().split(/\n\s*/)).toEqual([
+      "contents: read",
+      "issues: write",
+    ]);
+  });
+});

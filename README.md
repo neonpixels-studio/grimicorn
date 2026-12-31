@@ -83,7 +83,7 @@ To re-run only the verification against an existing deploy without starting a ne
 
 Production builds started from the Netlify UI (Trigger deploy, Retry deploy) are cancelled by the same gate, so use the workflow instead; publishing an earlier deploy to roll back is unaffected. GitHub disables scheduled workflows after 60 days without repo activity, so if the weekly run stops appearing, re-enable the workflow from the Actions tab.
 
-If the Security workflow fails on `main` (scheduled, manual or push runs), or the verify-only job of the weekly deploy does, a `notify-failure` job runs `scripts/report-workflow-failure.mjs`, which opens one issue per workflow labeled `workflow-failure`, or comments on the one already open instead of opening a duplicate. Close the issue once the cause is fixed. The job uses the workflow `GITHUB_TOKEN` with `issues: write`; no extra secrets are needed. A failing Lighthouse run on `main` opens a `lighthouse-regression` issue through the shared workflow.
+If the Security workflow fails on `main` (scheduled, manual or push runs), or the security.txt expiry reminder or the verify-only job of the weekly deploy does, a `notify-failure` job runs `scripts/report-workflow-failure.mjs`, which opens one issue per workflow labeled `workflow-failure`, or comments on the one already open instead of opening a duplicate. Close the issue once the cause is fixed. The job uses the workflow `GITHUB_TOKEN` with `issues: write`; no extra secrets are needed. A failing Lighthouse run on `main` opens a `lighthouse-regression` issue through the shared workflow.
 
 ## CI
 
