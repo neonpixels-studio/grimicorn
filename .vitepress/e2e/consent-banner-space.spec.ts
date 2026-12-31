@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { NOT_FOUND_PATH } from "./not-found-path";
 
 // The consent banner is fixed to the bottom of the viewport and opaque, so
 // without reserved page space it hides whatever sits at the end of the page.
@@ -100,6 +101,23 @@ test("the home footer controls clear the open banner at the end of the page", as
   );
   await expectAboveBanner(
     footer.getByRole("button", { name: "colorful" }),
+    banner,
+  );
+});
+
+test("the 404 footer controls clear the open banner at the end of the page", async ({
+  page,
+}) => {
+  const banner = await openPageWithBanner(page, NOT_FOUND_PATH);
+  await scrollToEnd(page);
+
+  const footer = page.getByRole("contentinfo");
+  await expectAboveBanner(
+    footer.getByRole("link", { name: "privacy" }),
+    banner,
+  );
+  await expectAboveBanner(
+    footer.getByRole("button", { name: FOOTER_LINK_NAME }),
     banner,
   );
 });

@@ -5,6 +5,7 @@ import {
   readTransform,
 } from "./hero-image";
 import { PAUSE_TOGGLE_NAME } from "./pause-toggle";
+import { NOT_FOUND_PATH } from "./not-found-path";
 
 // Real-browser proof that the pause control stops the looping CSS animations
 // (WCAG 2.2.2). happy-dom never applies style.css, so only a computed-style read
@@ -100,9 +101,6 @@ test("the pause control also rests the cursor parallax", async ({
   await pauseToggle.click();
   await expect(hero).toHaveAttribute("style", /translate\(/);
 });
-
-// The unknown route is served the generated 404.html (see serve-dist.mjs).
-const NOT_FOUND_PATH = "/no-such-page";
 
 test("the 404 page pause control stops its looping animations from the keyboard", async ({
   page,

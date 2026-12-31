@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`NotFound > renders correctly 1`] = `
-"<div class="bg-bg text-fg relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-16 font-mono sm:px-8">
+"<div class="bg-bg text-fg relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-5 py-16 font-mono sm:px-8">
   <!-- ambient glow -->
   <div class="ambient-glow pointer-events-none absolute top-[-200px] right-[-160px] h-[680px] w-[680px] blur-[24px]"></div>
   <main id="main-content" tabindex="-1" class="relative w-full max-w-[680px] text-center">
@@ -21,5 +21,10 @@ exports[`NotFound > renders correctly 1`] = `
       </div>
     </div>
   </main>
+  <!-- Always rendered: the privacy page is the only disclosure of the GA4
+         and Sentry data flows, and analytics consent runs on the 404 too. -->
+  <footer class="text-fg-dim relative mt-12 text-center text-[11px]"><a href="/privacy" class="hover:text-fg underline underline-offset-[3px] transition-colors">privacy</a>
+    <consent-manage-link-stub separated="true"></consent-manage-link-stub>
+  </footer>
 </div>"
 `;

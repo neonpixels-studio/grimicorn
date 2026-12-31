@@ -1,5 +1,6 @@
 import { test, expect, type Locator } from "@playwright/test";
 import { MAIN_CONTENT_ID } from "../theme/constants";
+import { linkTabKeyFor } from "./link-tab-key";
 
 // One real-browser smoke test for the skip-link reveal/focus behavior
 // (SkipLink.vue + the `.skip-link:focus` rule in style.css). The happy-dom unit
@@ -13,19 +14,6 @@ import { MAIN_CONTENT_ID } from "../theme/constants";
 // is what proves it starts — and, once focus moves away, ends up — clipped.
 const HIDDEN_BOX_SIZE = { width: 1, height: 1 };
 const TO_PASS_TIMEOUT_MS = 5_000;
-
-// WebKit on macOS leaves links out of the Tab order by default (Safari exposes
-// this as Settings > Advanced > "Press Tab to highlight each item on a webpage").
-// Holding Option flips that setting for a single keypress, so Option+Tab reaches
-// links while it's at its default, which is what Playwright's macOS WebKit
-// always uses. Playwright's Linux WebKit build (what CI runs) Tab-focuses links
-// by default, like Chromium and Firefox, so plain Tab is used everywhere else.
-function linkTabKeyFor(browserName: string) {
-  if (browserName === "webkit" && process.platform === "darwin") {
-    return "Alt+Tab";
-  }
-  return "Tab";
-}
 
 // One evaluate() so the box and the outline come from a single snapshot — two
 // separate reads (a boundingBox() call plus a getComputedStyle() round trip)

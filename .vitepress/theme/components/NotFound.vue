@@ -4,8 +4,10 @@ import {
   GITHUB_PROFILE_URL,
   MAIN_CONTENT_ID,
   PAUSE_CONTROL_REMOVED_ANNOUNCEMENT,
+  PRIVACY_PAGE_PATH,
   REDUCED_MOTION_QUERY,
 } from "../constants";
+import ConsentManageLink from "./ConsentManageLink.vue";
 
 const GREMLIN_LINES = [
   "no such page, only gremlins",
@@ -83,7 +85,7 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="bg-bg text-fg relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-16 font-mono sm:px-8"
+    class="bg-bg text-fg relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-5 py-16 font-mono sm:px-8"
     :class="{ 'gx-paused': contentPaused }"
   >
     <!-- ambient glow -->
@@ -205,5 +207,16 @@ onUnmounted(() => {
         </div>
       </div>
     </main>
+
+    <!-- Always rendered: the privacy page is the only disclosure of the GA4
+         and Sentry data flows, and analytics consent runs on the 404 too. -->
+    <footer class="text-fg-dim relative mt-12 text-center text-[11px]">
+      <a
+        :href="PRIVACY_PAGE_PATH"
+        class="hover:text-fg underline underline-offset-[3px] transition-colors"
+        >privacy</a
+      >
+      <ConsentManageLink separated />
+    </footer>
   </div>
 </template>
