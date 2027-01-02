@@ -33,7 +33,7 @@ jobs:
   # and no upstream fix while vitepress pins vite 5, so none of it ships to the
   # static site. `npm run audit` runs the same gate locally.
   dependency-audit:
-    uses: neonpixels-studio/packages/.github/workflows/dependency-audit.yml@c1df6f3b54e476008c61413c1081220b9b1b003c # 2026-12-22 main
+    uses: neonpixels-studio/packages/.github/workflows/dependency-audit.yml@13aa35356e08be4aa98d26eb30fa7f25fd1bcd89 # 2026-12-22 main
     permissions:
       contents: read
     with:
