@@ -23,7 +23,7 @@
     "audit": "np-audit-gate",
     "lint:static": "prettier --check . && eslint .",
     "lint": "npm run lint:static && fallow audit",
-    "lint:fix": "prettier --write . && eslint . --fix && fallow fix --yes",
+    "lint:fix": "prettier --write . && eslint . --fix && fallow fix --dry-run --format json --quiet | fallow fix --yes --plan -",
     "prepare": "husky"
   },
   "overrides": {
@@ -33,7 +33,7 @@
     "@dotenvx/dotenvx": "^2.38.2",
     "@eslint/js": "^10.0.1",
     "@neon-pixels/eslint-config": "^1.0.1",
-    "@neon-pixels/fallow-config": "^1.0.1",
+    "@neon-pixels/fallow-config": "^1.1.0",
     "@neon-pixels/playwright-preset": "^1.0.1",
     "@neon-pixels/prettier-config": "^1.0.1",
     "@neon-pixels/scripts": "1.1.0",
