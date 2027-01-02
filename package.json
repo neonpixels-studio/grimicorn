@@ -32,16 +32,16 @@
   "devDependencies": {
     "@dotenvx/dotenvx": "^2.38.2",
     "@eslint/js": "^10.0.1",
-    "@neon-pixels/eslint-config": "^1.0.1",
-    "@neon-pixels/fallow-config": "^1.0.1",
-    "@neon-pixels/playwright-preset": "^1.0.1",
+    "@neon-pixels/eslint-config": "^1.0.2",
+    "@neon-pixels/fallow-config": "^1.1.0",
+    "@neon-pixels/playwright-preset": "^1.0.2",
     "@neon-pixels/prettier-config": "^1.0.1",
-    "@neon-pixels/scripts": "1.1.0",
+    "@neon-pixels/scripts": "1.2.1",
     "@neon-pixels/security": "^1.1.0",
     "@neon-pixels/tsconfig": "^1.0.1",
-    "@neon-pixels/vitest-preset": "^1.0.1",
+    "@neon-pixels/vitest-preset": "^1.0.2",
     "@playwright/test": "^1.66.1",
-    "@sentry/vite-plugin": "^11.29.0",
+    "@sentry/vite-plugin": "^11.30.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
@@ -58,16 +58,16 @@
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.77.0",
+    "typescript-eslint": "^8.79.0",
     "vitepress": "^1.6.4",
     "vitest": "^5.1.2",
     "vue-eslint-parser": "^10.5.1",
-    "vue-tsc": "^3.4.4"
+    "vue-tsc": "^3.4.5"
   },
   "dependencies": {
     "@neon-pixels/consent": "^1.0.0",
-    "@neon-pixels/sentry": "^1.0.1",
-    "@sentry/vue": "^11.29.0",
+    "@neon-pixels/sentry": "^1.0.2",
+    "@sentry/vue": "^11.30.0",
     "vue": "^3.5.48"
   }
 }
