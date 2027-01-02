@@ -38,7 +38,7 @@ jobs:
       contents: read
     with:
       package-manager: npm
-      scripts-version: 1.1.0
+      scripts-version: 1.2.1
 
   # Failed scheduled runs only email whoever last edited the cron, so keep a
   # durable signal: open (or comment on) one tracking issue per workflow.
