@@ -62,7 +62,8 @@ function documentedCommands(readme: string): Map<string, string> {
   return new Map(
     [...readme.matchAll(SCRIPT_TABLE_ROW_PATTERN)].map((match) => [
       match[1],
-      match[2],
+      // A pipe inside a table cell has to be written as \| in Markdown.
+      match[2].replaceAll("\\|", "|"),
     ]),
   );
 }
